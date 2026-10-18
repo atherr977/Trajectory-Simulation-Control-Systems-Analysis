@@ -1,7 +1,12 @@
-results/*
-!results/.gitkeep
+# MATLAB-generated files
 *.asv
 *.slxc
 slprj/
 codegen/
 *.mex*
+
+# Keep generated portfolio artifacts trackable while ignoring other result files.
+results/*
+!results/.gitkeep
+!results/*.csv
+!results/*.png

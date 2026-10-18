@@ -18,16 +18,16 @@
 
 **What is Monte Carlo analysis?** Repeated simulation with randomized uncertain inputs estimates a distribution of outcomes rather than a single nominal result.
 
-**What is CEP in this repository?** It is a rough median radial distance from the sample mean impact point. The example has no crossrange uncertainty, so this number should not be described as realistic 2D dispersion.
+**What dispersion statistic does this repository report?** The Monte Carlo module reports the median absolute deviation (MAD) of downrange range from its median. The model has no crossrange uncertainty, so this is a one-dimensional statistic and must not be called circular error probable (CEP).
 
-**What is proportional navigation?** A family of guidance laws that command turning based on line-of-sight angular rate and closing speed. This repository's example is simplified and should be treated as a conceptual demonstration only.
+**What is proportional navigation?** A family of guidance laws associated with line-of-sight motion. The repository includes only an unvalidated toy example; its current line-of-sight-rate calculation is incomplete, so its parameter sweep should not be used to infer guidance performance.
 
 **Does this implement a real 3-DOF model?** No. The core is a 2D point-mass model. The three-state file is an illustrative toy model. A real 3-DOF model needs a carefully defined coordinate system, attitude/flight-path states, aerodynamic moments/forces, and validation.
 
 **Does this implement an autopilot or HIL/SIL?** No. It only includes a generic second-order frequency-response example. HIL/SIL and validated autopilot design are future extensions.
 
 ## What to improve next
-- Add a genuine crossrange state and lateral wind.
+- Add clearly defined lateral/crossrange uncertainty if a validated dispersion study is a project goal.
 - Replace constant density with an atmosphere model.
 - Define a documented 3-DOF coordinate system and validated aerodynamic coefficients.
 - Add model verification against reference cases.

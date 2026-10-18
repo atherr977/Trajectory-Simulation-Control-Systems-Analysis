@@ -19,6 +19,7 @@ With no drag or wind and equal launch/landing altitude, the ideal range is `R = 
 - Constant air density and drag coefficient.
 - Constant mass; no burn-time or propellant depletion model.
 - No lift, Earth rotation, terrain, or sensor models.
-- No crossrange dynamics in the point-mass model.
+- No crossrange dynamics in the point-mass model; Monte Carlo dispersion is therefore one-dimensional.
+- The Monte Carlo `rangeMAD_m` output is the median absolute deviation of downrange range from its median. It is not a two-dimensional circular error probable (CEP).
 - The `three_state_rhs` function is only a toy example and is not used by the main trajectory simulation.
-- PN is a separate planar kinematics example, not a physical flight-control implementation.
+- PN is a separate planar kinematics example, not a physical flight-control implementation. Its current line-of-sight-rate calculation omits part of the relative-motion contribution, so its final-separation comparisons are not valid guidance-performance evidence.

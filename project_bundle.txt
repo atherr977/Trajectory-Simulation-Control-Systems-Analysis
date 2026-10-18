@@ -1,0 +1,691 @@
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\docs\learning_and_interview_guide.md =====
+# Learning and interview guide
+
+## Explain the workflow
+1. Define a state vector.
+2. Express the physics as first-order differential equations.
+3. Numerically integrate with `ode45`.
+4. Calculate performance metrics from the final state.
+5. Sweep parameters and compare outputs.
+6. Randomize uncertain inputs for a Monte Carlo study.
+7. Plot results and discuss assumptions.
+
+## Interview questions
+**Why use `ode45`?** It is an adaptive-step Runge–Kutta ODE solver useful for non-stiff initial-value problems.
+
+**Why does drag depend on speed squared?** Aerodynamic drag is commonly approximated as proportional to dynamic pressure, `0.5*rho*v^2`, times reference area and drag coefficient. The vector implementation preserves the direction opposing relative airflow.
+
+**What does a parameter sweep show?** It reveals how an output such as range changes when one input (here launch angle) is varied while other inputs are held constant.
+
+**What is Monte Carlo analysis?** Repeated simulation with randomized uncertain inputs estimates a distribution of outcomes rather than a single nominal result.
+
+**What dispersion statistic does this repository report?** The Monte Carlo module reports the median absolute deviation (MAD) of downrange range from its median. The model has no crossrange uncertainty, so this is a one-dimensional statistic and must not be called circular error probable (CEP).
+
+**What is proportional navigation?** A family of guidance laws associated with line-of-sight motion. The repository includes only an unvalidated toy example; its current line-of-sight-rate calculation is incomplete, so its parameter sweep should not be used to infer guidance performance.
+
+**Does this implement a real 3-DOF model?** No. The core is a 2D point-mass model. The three-state file is an illustrative toy model. A real 3-DOF model needs a carefully defined coordinate system, attitude/flight-path states, aerodynamic moments/forces, and validation.
+
+**Does this implement an autopilot or HIL/SIL?** No. It only includes a generic second-order frequency-response example. HIL/SIL and validated autopilot design are future extensions.
+
+## What to improve next
+- Add clearly defined lateral/crossrange uncertainty if a validated dispersion study is a project goal.
+- Replace constant density with an atmosphere model.
+- Define a documented 3-DOF coordinate system and validated aerodynamic coefficients.
+- Add model verification against reference cases.
+- Build a Simulink block diagram that matches the MATLAB equations.
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\docs\model_equations.md =====
+# Model equations and assumptions
+
+## Point-mass state
+`y = [x, z, vx, vz, m]^T`. Position and velocity are in the inertial plane; mass is constant in this starter model.
+
+## Translational equations
+Let `v_rel = [vx - wind_x, vz - wind_z]^T`. Quadratic drag is
+`D = (1/2) rho Cd A ||v_rel|| v_rel`.
+Then
+`x_dot = vx`, `z_dot = vz`,
+`[vx_dot, vz_dot]^T = T/m [cos(alpha), sin(alpha)]^T - D/m - [0,g]^T`.
+
+For the default baseline, thrust is zero. `thrustAngleOffsetDeg` changes the thrust direction only when thrust is nonzero. These values are generic teaching parameters, not real vehicle data.
+
+## Vacuum range sanity check
+With no drag or wind and equal launch/landing altitude, the ideal range is `R = v0^2 sin(2 gamma0)/g`. This is used to check the integrator, not to predict a real trajectory.
+
+## Simplifications
+- Constant air density and drag coefficient.
+- Constant mass; no burn-time or propellant depletion model.
+- No lift, Earth rotation, terrain, or sensor models.
+- No crossrange dynamics in the point-mass model; Monte Carlo dispersion is therefore one-dimensional.
+- The Monte Carlo `rangeMAD_m` output is the median absolute deviation of downrange range from its median. It is not a two-dimensional circular error probable (CEP).
+- The `three_state_rhs` function is only a toy example and is not used by the main trajectory simulation.
+- PN is a separate planar kinematics example, not a physical flight-control implementation. Its current line-of-sight-rate calculation omits part of the relative-motion contribution, so its final-separation comparisons are not valid guidance-performance evidence.
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\scripts\run_control_analysis_demo.m =====
+%RUN_CONTROL_ANALYSIS_DEMO Plot an illustrative second-order frequency response.
+projectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(projectRoot, 'src'));
+
+r = run_control_analysis(true);
+fprintf('Illustrative second-order response: wn = %.2f rad/s, damping ratio = %.2f\n', ...
+    r.wn, r.zeta);
+outDir = fullfile(projectRoot, 'results');
+if ~exist(outDir, 'dir'), mkdir(outDir); end
+fig = findobj(groot, 'Type', 'figure', 'Name', 'Illustrative Bode response');
+if ~isempty(fig)
+    saveas(fig(1), fullfile(outDir, 'control_frequency_response.png'));
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\scripts\run_monte_carlo_demo.m =====
+%RUN_MONTE_CARLO_DEMO Run the reproducible one-dimensional range study.
+projectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(projectRoot, 'src'));
+
+base = default_params();
+r = run_monte_carlo(500, base, true);
+fprintf(['Runs: %d | mean range: %.2f m | range SD: %.2f m | ' ...
+    'mean terminal speed: %.2f m/s | range MAD: %.2f m\n'], ...
+    r.nRuns, r.rangeMean, r.rangeStd, r.terminalSpeedMean, r.rangeMAD_m);
+
+outDir = fullfile(projectRoot, 'results');
+if ~exist(outDir, 'dir'), mkdir(outDir); end
+T = table((1:r.nRuns)', r.ranges, 'VariableNames', {'Run', 'Range_m'});
+writetable(T, fullfile(outDir, 'monte_carlo_ranges.csv'));
+fig = findobj(groot, 'Type', 'figure', 'Name', 'Monte Carlo range distribution');
+if ~isempty(fig)
+    saveas(fig(1), fullfile(outDir, 'monte_carlo_range_histogram.png'));
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\scripts\run_parameter_sweep.m =====
+%RUN_PARAMETER_SWEEP Study range sensitivity to launch angle.
+projectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(projectRoot, 'src'));
+
+base = default_params();
+angles = 20:2:70;
+rangeM = nan(size(angles));
+terminalV = nan(size(angles));
+impactAngle = nan(size(angles));
+for i = 1:numel(angles)
+    p = base;
+    p.launchAngleDeg = angles(i);
+    s = simulate_point_mass(p);
+    m = impact_metrics(s);
+    rangeM(i) = m.range_m;
+    terminalV(i) = m.terminal_speed_mps;
+    impactAngle(i) = m.impact_angle_deg;
+end
+
+T = table(angles(:), rangeM(:), terminalV(:), impactAngle(:), ...
+    'VariableNames', {'LaunchAngle_deg', 'Range_m', 'TerminalSpeed_mps', 'ImpactAngle_deg'});
+disp(T);
+
+fig = figure('Name', 'Launch angle sweep');
+plot(angles, rangeM, 'o-', 'LineWidth', 1.4);
+grid on;
+xlabel('Launch angle (deg)');
+ylabel('Range (m)');
+title('Range sensitivity to launch angle');
+
+outDir = fullfile(projectRoot, 'results');
+if ~exist(outDir, 'dir'), mkdir(outDir); end
+writetable(T, fullfile(outDir, 'parameter_sweep.csv'));
+saveas(fig, fullfile(outDir, 'parameter_sweep.png'));
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\scripts\run_pn_demo.m =====
+%RUN_PN_DEMO Run the separate, unvalidated PN kinematics toy example.
+% Do not interpret this parameter sweep as a validated guidance-performance comparison.
+projectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(projectRoot, 'src'));
+
+Ns = [2 3 4 5];
+miss = zeros(size(Ns));
+for i = 1:numel(Ns)
+    out = pn_guidance_demo(Ns(i), false);
+    miss(i) = out.missDistance;
+end
+disp(table(Ns(:), miss(:), ...
+    'VariableNames', {'NavigationConstant_N', 'FinalSeparation_m'}));
+fprintf(['WARNING: this is an unvalidated toy model; final separation values are ' ...
+    'diagnostic output only, not evidence of guidance performance.\n']);
+
+figure('Name', 'PN toy-model parameter comparison');
+plot(Ns, miss, 'o-', 'LineWidth', 1.4);
+grid on;
+xlabel('Navigation constant N');
+ylabel('Final separation (m)');
+title('Unvalidated PN toy model — not a performance assessment');
+pn_guidance_demo(3, true);
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\scripts\run_point_mass_demo.m =====
+%RUN_POINT_MASS_DEMO Run and plot the baseline educational trajectory.
+projectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(projectRoot, 'src'));
+
+p = default_params();
+sim = simulate_point_mass(p);
+m = impact_metrics(sim);
+fprintf('Range: %.2f m | terminal speed: %.2f m/s | impact angle: %.2f deg | flight time: %.2f s\n', ...
+    m.range_m, m.terminal_speed_mps, m.impact_angle_deg, m.flight_time_s);
+
+fig = figure('Name', 'Point-mass trajectory');
+plot(sim.x, sim.z, 'LineWidth', 1.6);
+grid on;
+xlabel('Downrange x (m)');
+ylabel('Altitude z (m)');
+title('Educational point-mass trajectory');
+
+outDir = fullfile(projectRoot, 'results');
+if ~exist(outDir, 'dir'), mkdir(outDir); end
+saveas(fig, fullfile(outDir, 'point_mass_trajectory.png'));
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\simulink\README.md =====
+# Optional Simulink exercise
+
+No `.slx` file is included because a Simulink model should be created and verified in MATLAB/Simulink rather than fabricated as an untested binary.
+
+If Simulink is installed:
+1. Create a new model.
+2. Use Integrator blocks for `x`, `z`, `vx`, and `vz`.
+3. Implement the equations documented in `../docs/model_equations.md` using Sum, Gain, Product, and Math Function blocks.
+4. Use a MATLAB Function block if preferred, calling an equation function with compatible inputs.
+5. Compare its output against `simulate_point_mass` for the same initial conditions.
+6. Document solver settings and maximum absolute trajectory difference.
+
+Do not claim MATLAB/Simulink parity until you have run and compared both versions.
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\default_params.m =====
+function p = default_params()
+%DEFAULT_PARAMS Transparent educational parameters (SI units).
+p.g = 9.80665;           % gravity (m/s^2)
+p.rho = 1.225;           % constant air density (kg/m^3)
+p.Cd = 0.35;              % illustrative drag coefficient
+p.area = 0.012;           % reference area (m^2)
+p.mass0 = 2.0;            % initial mass (kg)
+p.v0 = 120.0;             % initial speed (m/s)
+p.launchAngleDeg = 42.0;  % launch angle above horizontal
+p.windX = 0.0;             % horizontal wind (m/s)
+p.windZ = 0.0;             % vertical wind (m/s)
+p.thrust = 0.0;            % constant thrust magnitude (N); default off
+p.thrustAngleOffsetDeg = 0.0;
+p.tMax = 60.0;             % integration limit (s)
+p.maxStep = 0.02;          % maximum integration step (s)
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\impact_metrics.m =====
+function m = impact_metrics(sim)
+%IMPACT_METRICS Compute basic range, terminal speed, and impact angle.
+m.range_m = sim.x(end);
+m.terminal_speed_mps = sim.speed(end);
+m.impact_angle_deg = atan2d(sim.vz(end), sim.vx(end));
+m.flight_time_s = sim.t(end);
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\pn_guidance_demo.m =====
+function out = pn_guidance_demo(N, makePlot)
+%PN_GUIDANCE_DEMO Simple planar proportional-navigation kinematic example.
+% Educational only; not integrated with the point-mass trajectory model.
+if nargin < 1, N = 3; end
+if nargin < 2, makePlot = true; end
+% State: [missile x; missile y; missile heading; target x; target y]
+vm = 180; vt = 35; targetHeading = deg2rad(170);
+y0 = [0; 0; deg2rad(15); 2200; 900];
+tspan = [0 30];
+opts = odeset('RelTol',1e-8,'AbsTol',1e-9,'Events',@close_event);
+[t,y] = ode45(@rhs,tspan,y0,opts);
+out.t = t; out.y = y; out.missDistance = hypot(y(end,4)-y(end,1),y(end,5)-y(end,2));
+if makePlot
+    figure('Name','PN kinematic demonstration');
+    plot(y(:,1),y(:,2),'LineWidth',1.5); hold on;
+    plot(y(:,4),y(:,5),'--','LineWidth',1.5); axis equal; grid on;
+    xlabel('x (m)'); ylabel('y (m)');
+    legend('Interceptor path','Target path','Location','best');
+    title(sprintf('Simplified PN example, N = %.1f, final separation = %.1f m',N,out.missDistance));
+end
+    function dy = rhs(~,s)
+        mx=s(1); my=s(2); psi=s(3); tx=s(4); ty=s(5);
+        dx=tx-mx; dyv=ty-my; r2=max(dx^2+dyv^2,1e-9);
+        lambda=atan2(dyv,dx);
+        lambdaDot=(dx*(vt*sin(targetHeading)) - dyv*(vt*cos(targetHeading)))/r2;
+        closing=-(dx*(vt*cos(targetHeading)-vm*cos(psi)) + dyv*(vt*sin(targetHeading)-vm*sin(psi)))/sqrt(r2);
+        aCmd=N*max(closing,0)*lambdaDot;
+        maxAccel=25*9.80665;
+        aCmd=max(-maxAccel,min(maxAccel,aCmd));
+        dpsi=aCmd/vm;
+        dy=[vm*cos(psi); vm*sin(psi); dpsi; vt*cos(targetHeading); vt*sin(targetHeading)];
+    end
+    function [value,isterminal,direction] = close_event(~,s)
+        value=hypot(s(4)-s(1),s(5)-s(2))-5;
+        isterminal=1; direction=-1;
+    end
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\point_mass_rhs.m =====
+function dydt = point_mass_rhs(~, y, p)
+%POINT_MASS_RHS 2D point-mass equations with quadratic drag.
+% y = [x; z; vx; vz; mass], SI units.
+x = y(1); %#ok<NASGU>
+z = y(2); %#ok<NASGU>
+vx = y(3); vz = y(4); mass = max(y(5), 1e-6); %#ok<NASGU>
+vAir = [vx - p.windX; vz - p.windZ];
+speedAir = norm(vAir);
+drag = 0.5 * p.rho * p.Cd * p.area * speedAir * vAir;
+angle = deg2rad(p.launchAngleDeg + p.thrustAngleOffsetDeg);
+thrust = p.thrust * [cos(angle); sin(angle)];
+accel = thrust / mass - drag / mass - [0; p.g];
+dydt = [vx; vz; accel(1); accel(2); 0];
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\run_control_analysis.m =====
+function result = run_control_analysis(makePlot)
+%RUN_CONTROL_ANALYSIS Illustrative second-order closed-loop frequency response.
+if nargin < 1, makePlot = true; end
+wn=4; zeta=0.7;
+w=logspace(-1,2,500);
+s=1i*w;
+H=(wn^2)./(s.^2+2*zeta*wn*s+wn^2);
+result.wn=wn; result.zeta=zeta; result.frequency_rad_s=w;
+result.magnitudeDb=20*log10(abs(H)); result.phaseDeg=unwrap(angle(H))*180/pi;
+if makePlot
+    figure('Name','Illustrative Bode response');
+    subplot(2,1,1); semilogx(w,result.magnitudeDb,'LineWidth',1.4); grid on;
+    ylabel('Magnitude (dB)'); title('Second-order example (not an autopilot design)');
+    subplot(2,1,2); semilogx(w,result.phaseDeg,'LineWidth',1.4); grid on;
+    xlabel('Frequency (rad/s)'); ylabel('Phase (deg)');
+end
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\run_monte_carlo.m =====
+function result = run_monte_carlo(nRuns, base, makePlot)
+%RUN_MONTE_CARLO Study one-dimensional range variation in an educational model.
+if nargin < 1 || isempty(nRuns), nRuns = 500; end
+if nargin < 2 || isempty(base), base = default_params(); end
+if nargin < 3, makePlot = true; end
+validateattributes(nRuns, {'numeric'}, {'scalar', 'integer', 'positive', 'finite'});
+
+rng(7); % Fixed seed makes this demonstration reproducible.
+ranges = nan(nRuns, 1);
+speeds = nan(nRuns, 1);
+for k = 1:nRuns
+    p = base;
+    p.windX = base.windX + 2.0 * randn();
+    p.launchAngleDeg = base.launchAngleDeg + 0.5 * randn();
+    p.v0 = max(1, base.v0 * (1 + 0.01 * randn()));
+    p.Cd = max(0.01, base.Cd * (1 + 0.05 * randn()));
+
+    % The default thrust is zero, so varying thrust direction would have no effect.
+    s = simulate_point_mass(p);
+    ranges(k) = s.x(end);
+    speeds(k) = s.speed(end);
+end
+
+medianRange = median(ranges, 'omitnan');
+result.nRuns = nRuns;
+result.ranges = ranges;
+result.rangeMean = mean(ranges, 'omitnan');
+result.rangeStd = std(ranges, 'omitnan');
+result.terminalSpeedMean = mean(speeds, 'omitnan');
+% This is a one-dimensional robust spread statistic, not a 2D circular error probable.
+result.rangeMAD_m = median(abs(ranges - medianRange), 'omitnan');
+
+if makePlot
+    fig = figure('Name', 'Monte Carlo range distribution');
+    histogram(ranges, 25);
+    grid on;
+    xlabel('Downrange impact range (m)');
+    ylabel('Count');
+    title(sprintf('Range distribution: mean = %.1f m, SD = %.1f m', ...
+        result.rangeMean, result.rangeStd));
+    hold on;
+    xline(result.rangeMean, '--', 'Mean');
+end
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\simulate_point_mass.m =====
+function sim = simulate_point_mass(p)
+%SIMULATE_POINT_MASS Integrate a simple 2D trajectory using ode45.
+v0x = p.v0*cosd(p.launchAngleDeg);
+v0z = p.v0*sind(p.launchAngleDeg);
+y0 = [0; 0; v0x; v0z; p.mass0];
+opts = odeset('RelTol',1e-7,'AbsTol',1e-9,'MaxStep',p.maxStep, ...
+    'Events',@ground_event);
+[t,y] = ode45(@(t,y) point_mass_rhs(t,y,p), [0 p.tMax], y0, opts);
+sim.t = t;
+sim.x = y(:,1); sim.z = y(:,2); sim.vx = y(:,3); sim.vz = y(:,4);
+sim.mass = y(:,5);
+sim.speed = hypot(sim.vx,sim.vz);
+sim.p = p;
+    function [value,isterminal,direction] = ground_event(~,state)
+        value = state(2);
+        isterminal = 1;
+        direction = -1;
+        if state(1)==0 && state(2)==0
+            value = 1; % do not stop at initial condition
+        end
+    end
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\src\three_state_rhs.m =====
+function dx = three_state_rhs(~, x, p)
+%THREE_STATE_RHS Illustrative 3-state toy model [x; z; pitchLike].
+% This is NOT a validated 3-DOF rigid-body flight dynamics model.
+% Pitch-like state is included only to demonstrate coupled state equations.
+posX = x(1); posZ = x(2); pitch = x(3);
+speed = p.speed;
+dx = [speed*cos(pitch); speed*sin(pitch); -p.pitchDamping*pitch];
+if posZ < 0 && dx(2) < 0, dx(2) = 0; end
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\tests\test_core.m =====
+function tests = test_core
+%TEST_CORE Basic verification tests for the educational point-mass examples.
+tests = functiontests(localfunctions);
+end
+
+function testVacuumRangeSanity(testCase)
+p = default_params();
+p.Cd = 0;
+p.rho = 0;
+p.windX = 0;
+p.windZ = 0;
+p.thrust = 0;
+p.launchAngleDeg = 45;
+p.v0 = 80;
+p.tMax = 30;
+s = simulate_point_mass(p);
+m = impact_metrics(s);
+expected = p.v0^2 / p.g;
+verifyLessThan(testCase, abs(m.range_m - expected) / expected, 0.01);
+end
+
+function testImpactMetricsAreFinite(testCase)
+p = default_params();
+s = simulate_point_mass(p);
+m = impact_metrics(s);
+verifyTrue(testCase, isfinite(m.range_m));
+verifyTrue(testCase, isfinite(m.terminal_speed_mps));
+verifyTrue(testCase, isfinite(m.impact_angle_deg));
+verifyGreaterThan(testCase, m.flight_time_s, 0);
+end
+
+function testMonteCarloUsesOneDimensionalSpreadMetric(testCase)
+p = default_params();
+r = run_monte_carlo(20, p, false);
+verifyEqual(testCase, r.nRuns, 20);
+verifySize(testCase, r.ranges, [20 1]);
+verifyGreaterThanOrEqual(testCase, r.rangeMAD_m, 0);
+verifyFalse(testCase, isfield(r, 'cepApprox'));
+end
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\.gitignore =====
+# MATLAB-generated files
+*.asv
+*.slxc
+slprj/
+codegen/
+*.mex*
+
+# Keep generated portfolio artifacts trackable while ignoring other result files.
+results/*
+!results/.gitkeep
+!results/*.csv
+!results/*.png
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\README.md =====
+# Trajectory Simulation & Dispersion Analysis
+
+An educational MATLAB project exploring point-mass trajectory modeling, numerical integration, parameter sensitivity, Monte Carlo dispersion analysis, proportional navigation, and control-system frequency response.
+
+The project demonstrates how simulation can be used to study trajectory behavior, evaluate parameter variations, analyze uncertainty, and visualize dynamic-system performance.
+
+## Features
+
+- **Point-Mass Trajectory Simulation:** Simulates a two-dimensional trajectory using gravity, aerodynamic drag, and environmental wind.
+- **Numerical Integration:** Uses MATLAB's `ode45` solver to integrate the equations of motion.
+- **Parameter Sweep Analysis:** Evaluates how launch-angle variations affect range, terminal velocity, and impact angle.
+- **Monte Carlo Simulation:** Randomizes selected model parameters to study variations in simulated impact range and terminal speed.
+- **Proportional Navigation Toy Example:** Includes a separate, unvalidated planar kinematics example. Its numerical outputs are diagnostic only and must not be treated as evidence of guidance performance.
+- **Control-System Frequency Response:** Analyzes an illustrative second-order system using magnitude and phase plots.
+- **Result Export:** Saves selected CSV tables and PNG figures to `results/` for review and portfolio documentation.
+- **Modular MATLAB Code:** Separates model equations, simulation functions, analysis scripts, and documentation.
+
+## Technology Stack
+
+- MATLAB
+- MATLAB ODE Solver (`ode45`)
+- MATLAB plotting and data analysis
+- Numerical simulation
+- Monte Carlo methods
+- Classical control-system fundamentals
+
+## Project Structure
+
+```text
+trajectory_dispersion_simulator/
+├── run_demo.m
+├── src/
+│   ├── default_params.m
+│   ├── point_mass_rhs.m
+│   ├── simulate_point_mass.m
+│   ├── impact_metrics.m
+│   ├── three_state_rhs.m
+│   ├── pn_guidance_demo.m
+│   ├── run_monte_carlo.m
+│   └── run_control_analysis.m
+├── scripts/
+│   ├── run_point_mass_demo.m
+│   ├── run_parameter_sweep.m
+│   ├── run_monte_carlo_demo.m
+│   ├── run_pn_demo.m
+│   └── run_control_analysis_demo.m
+├── tests/
+│   └── test_core.m
+├── docs/
+│   ├── model_equations.md
+│   └── learning_and_interview_guide.md
+├── simulink/
+│   └── README.md
+├── results/
+│   └── .gitkeep
+├── .gitignore
+└── README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+- MATLAB R2020b or a compatible newer release is recommended.
+- No Aerospace Toolbox is required for the core MATLAB examples.
+- Simulink is optional and is needed only for the separate block-diagram exercise.
+
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/atherr977/Trajectory-Simulation-Control-Systems-Analysis.git
+   ```
+
+2. Open MATLAB.
+3. Set the current folder to the cloned repository directory.
+4. Run the main demonstration:
+
+   ```matlab
+   run_demo
+   ```
+
+### Run Individual Simulations
+
+Run these scripts separately to explore specific project components:
+
+| Script | Purpose |
+|---|---|
+| `scripts/run_point_mass_demo.m` | Simulates and plots the baseline trajectory |
+| `scripts/run_parameter_sweep.m` | Studies the effect of launch angle on trajectory metrics |
+| `scripts/run_monte_carlo_demo.m` | Runs randomized simulations and visualizes range variation |
+| `scripts/run_pn_demo.m` | Compares simplified proportional-navigation cases |
+| `scripts/run_control_analysis_demo.m` | Generates second-order frequency-response plots |
+
+Each script bootstraps the `src/` path, so it can be run individually from the MATLAB editor. The baseline trajectory, parameter sweep, Monte Carlo histogram, and control-response figure are saved as PNG files in `results/`; the sweep and Monte Carlo data are also exported as CSV files. The separate PN toy example displays plots but is not included in the exported performance results.
+
+## Model Overview
+
+### 1. Point-Mass Trajectory Model
+
+The primary model uses the state vector:
+
+\[
+\mathbf{y} = [x,\ z,\ v_x,\ v_z,\ m]^T
+\]
+
+where:
+
+- \(x,z\) represent position.
+- \(v_x,v_z\) represent velocity components.
+- \(m\) represents mass.
+
+The model considers gravity, quadratic aerodynamic drag, constant wind, and an optional constant thrust input.
+
+The aerodynamic drag model is:
+
+\[
+\mathbf{D} =
+\frac{1}{2}\rho C_D A
+\|\mathbf{v}_{rel}\|\mathbf{v}_{rel}
+\]
+
+where \(\rho\) is air density, \(C_D\) is the drag coefficient, \(A\) is reference area, and \(\mathbf{v}_{rel}\) is velocity relative to the surrounding air.
+
+The equations of motion are integrated numerically using `ode45`.
+
+### 2. Parameter Sensitivity Analysis
+
+The parameter-sweep script varies the launch angle and records:
+
+- Simulated range
+- Terminal speed
+- Impact angle
+
+The results are presented in a table and a range-versus-launch-angle plot. This provides a basic introduction to sensitivity analysis and parameter selection.
+
+### 3. Monte Carlo Dispersion Analysis
+
+The Monte Carlo module runs repeated simulations with randomized values for selected parameters, including horizontal wind, initial speed, launch angle, and drag coefficient. The default thrust is zero, so thrust-direction offset is not varied.
+
+The analysis calculates:
+
+- Mean simulated downrange range
+- Standard deviation of range
+- Mean terminal speed
+- Median absolute deviation (MAD) of range, measured from the median
+
+The output includes a range-distribution histogram and a CSV file with one impact range per run. Crossrange is not modeled, so the code does not generate a two-dimensional impact distribution. The reported MAD is a one-dimensional spread statistic, **not** circular error probable (CEP).
+
+### 4. Proportional Navigation Demonstration
+
+A separate planar kinematics example contains an interceptor and a moving target and compares a few navigation-constant settings. It is not integrated with the main point-mass model. **Important:** the current line-of-sight-rate calculation does not account for the complete relative motion, so the final-separation comparison is not a reliable guidance-performance result. The script labels its output as diagnostic only; do not use it to make claims about interception or guidance effectiveness.
+
+### 5. Control-System Frequency Response
+
+The control-analysis module evaluates an illustrative second-order transfer function and plots its magnitude and phase responses over a range of frequencies.
+
+This provides practice interpreting frequency response, damping ratio, natural frequency, and Bode plots.
+
+The example is not a designed or validated flight-control autopilot.
+
+## Generated results
+
+When the demos are run in MATLAB, the following artifacts are written under `results/`:
+
+- `point_mass_trajectory.png` — baseline altitude versus downrange.
+- `parameter_sweep.png` and `parameter_sweep.csv` — range sensitivity and tabulated sweep results.
+- `monte_carlo_range_histogram.png` and `monte_carlo_ranges.csv` — one-dimensional range distribution and individual run values.
+- `control_frequency_response.png` — illustrative second-order frequency response.
+
+Generated PNG and CSV artifacts are not included in the source ZIP by default; run the scripts to reproduce them.
+
+## Testing
+
+A basic MATLAB unit-test file is provided at:
+
+```text
+tests/test_core.m
+```
+
+To run the tests, execute the following commands from the repository root:
+
+```matlab
+addpath('src');
+results = runtests('tests/test_core.m');
+disp(results);
+```
+
+The tests check the ideal vacuum-range sanity case, finite trajectory metrics, and the one-dimensional Monte Carlo spread metric (including that it is no longer exposed as a CEP field).
+
+## Limitations and Assumptions
+
+This repository is an educational simulation project rather than a validated aerospace engineering tool.
+
+- The primary trajectory model is a simplified two-dimensional point-mass model.
+- Air density and drag coefficient are treated as constant during each simulation.
+- Mass is constant; propulsion depletion is not modeled.
+- Lift, terrain, Earth rotation, and detailed aerodynamic effects are omitted.
+- `three_state_rhs.m` is an illustrative three-state toy model, not a validated three-degree-of-freedom flight-dynamics model.
+- The proportional-navigation example is separate from the main trajectory simulation and has a known kinematic inconsistency; its separation results are not validated.
+- The control-system example does not implement a validated autopilot.
+- A completed Simulink model, six-degree-of-freedom model, and hardware/software-in-the-loop simulation are not included.
+
+## Future Improvements
+
+Potential extensions include:
+
+- Developing and validating a physically defined three-degree-of-freedom model.
+- Extending the environmental model to include altitude-dependent atmospheric properties.
+- Adding a properly defined crossrange state and documenting multidimensional uncertainty statistics only after implementing and verifying that state.
+- Building a corresponding Simulink block diagram and comparing its outputs with MATLAB.
+- Exploring linearization, stability analysis, and classical controller design.
+- Adding documented verification cases and model-comparison tests.
+
+## Learning Outcomes
+
+This project provides practical exposure to:
+
+- Formulating and numerically solving differential equations.
+- Structuring MATLAB projects using reusable function files.
+- Visualizing dynamic-system behavior.
+- Conducting parameter sweeps and uncertainty studies.
+- Interpreting simulation statistics and frequency-response plots.
+- Documenting model assumptions, limitations, and test procedures.
+
+## Disclaimer
+
+This project is intended for educational purposes, numerical-methods practice, and introductory control-systems learning. Its simplified models have not been validated for real-world aerospace applications.
+
+## Author
+
+**Athar Ashraf War**
+
+Electronics and Telecommunication Engineering  
+Jadavpur University
+
+[GitHub](https://github.com/atherr977)
+
+===== FILE: C:\Users\ather\Documents\CODE\Tests\Trajectory Simulation & Dispersion Analysis\run_demo.m =====
+% RUN_DEMO Run the main educational examples.
+clear; clc; close all;
+projectRoot = fileparts(mfilename('fullpath'));
+addpath(fullfile(projectRoot,'src'));
+addpath(fullfile(projectRoot,'scripts'));
+
+fprintf('\n=== Point-mass trajectory ===\n');
+run(fullfile(projectRoot,'scripts','run_point_mass_demo.m'));
+fprintf('\n=== Launch-angle parameter sweep ===\n');
+run(fullfile(projectRoot,'scripts','run_parameter_sweep.m'));
+fprintf('\n=== Monte Carlo dispersion ===\n');
+run(fullfile(projectRoot,'scripts','run_monte_carlo_demo.m'));
+fprintf('\n=== Proportional Navigation toy example ===\n');
+run(fullfile(projectRoot,'scripts','run_pn_demo.m'));
+fprintf('\n=== Linear control analysis ===\n');
+run(fullfile(projectRoot,'scripts','run_control_analysis_demo.m'));
+
