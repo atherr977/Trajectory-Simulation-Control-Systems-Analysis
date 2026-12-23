@@ -5,9 +5,12 @@ import { InfoDrawer } from '../components/InfoDrawer';
 import { MathTex } from '../components/MathTex';
 import { MetricCard } from '../components/MetricCard';
 import { PlotCard } from '../components/PlotCard';
+import { chartPalette, useTheme } from '../theme';
 import type { ControlResult } from '../types';
 
 export function ControlView() {
+  const { theme } = useTheme();
+  const pal = chartPalette(theme);
   const [wn, setWn] = useState(4.0);
   const [zeta, setZeta] = useState(0.7);
   const [result, setResult] = useState<ControlResult | null>(null);
@@ -35,21 +38,26 @@ export function ControlView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-200">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
+      <div className="callout-info flex items-start gap-3 px-4 py-3 text-xs">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <strong className="font-semibold">Illustrative Classical Control System:</strong>{' '}
-          This module analyzes the canonical second-order transfer function matching{' '}
-          <span className="font-mono">src/run_control_analysis.m</span>. It is an educational tool
-          for studying damping ratio, natural frequency, poles, and frequency response —{' '}
-          <strong>not</strong> a validated flight-control autopilot.
+          <strong>Illustrative Classical Control System:</strong>{' '}
+          Analyzes the canonical second-order transfer function matching{' '}
+          <span className="font-mono">src/run_control_analysis.m</span> — an educational tool for
+          damping ratio, natural frequency, poles, and frequency response, <strong>not</strong> a
+          validated flight-control autopilot.
         </div>
       </div>
 
-      {/* Transfer function + sliders */}
       <div className="panel grid gap-6 p-5 lg:grid-cols-3 lg:items-center">
-        <div className="flex flex-col items-center justify-center rounded border border-slate-800 bg-slate-950/70 p-4">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">
+        <div
+          className="flex flex-col items-center justify-center rounded-lg border p-4"
+          style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-inset)' }}
+        >
+          <div
+            className="mb-1 text-[10px] font-medium uppercase tracking-wider"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Transfer Function
           </div>
           <MathTex
@@ -57,7 +65,14 @@ export function ControlView() {
             tex={`H(s) = \\frac{\\omega_n^2}{s^2 + 2\\zeta\\omega_n s + \\omega_n^2} = \\frac{${(wn * wn).toFixed(2)}}{s^2 + ${(2 * zeta * wn).toFixed(2)}s + ${(wn * wn).toFixed(2)}}`}
           />
           {result && (
-            <div className="mt-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+            <div
+              className="mt-2 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+              style={{
+                borderColor: 'var(--accent-border)',
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
               {result.regime}
             </div>
           )}
@@ -66,8 +81,12 @@ export function ControlView() {
         <div className="space-y-4 lg:col-span-2">
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs">
-              <span className="font-medium text-slate-200">Natural Frequency (ωₙ)</span>
-              <span className="font-mono text-cyan-300">{wn.toFixed(2)} rad/s</span>
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                Natural Frequency (ωₙ)
+              </span>
+              <span className="font-mono font-semibold" style={{ color: 'var(--accent)' }}>
+                {wn.toFixed(2)} rad/s
+              </span>
             </div>
             <input
               type="range"
@@ -76,14 +95,18 @@ export function ControlView() {
               step={0.1}
               value={wn}
               onChange={(e) => setWn(parseFloat(e.target.value))}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded bg-slate-800 accent-cyan-400"
+              className="range-slider w-full"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs">
-              <span className="font-medium text-slate-200">Damping Ratio (ζ)</span>
-              <span className="font-mono text-amber-300">{zeta.toFixed(2)}</span>
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                Damping Ratio (ζ)
+              </span>
+              <span className="font-mono font-semibold" style={{ color: 'var(--amber)' }}>
+                {zeta.toFixed(2)}
+              </span>
             </div>
             <input
               type="range"
@@ -92,7 +115,7 @@ export function ControlView() {
               step={0.02}
               value={zeta}
               onChange={(e) => setZeta(parseFloat(e.target.value))}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded bg-slate-800 accent-amber-400"
+              className="range-slider w-full"
             />
             <div className="flex flex-wrap gap-1.5 pt-1">
               {[
@@ -106,7 +129,7 @@ export function ControlView() {
                   key={preset.label}
                   type="button"
                   onClick={() => setZeta(preset.z)}
-                  className="rounded border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
+                  className="btn-secondary !px-2.5 !py-1 !text-[10px]"
                 >
                   {preset.label}
                 </button>
@@ -116,11 +139,7 @@ export function ControlView() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
-          {error}
-        </div>
-      )}
+      {error && <div className="callout-rose px-4 py-2.5 text-xs">{error}</div>}
 
       {result && (
         <>
@@ -142,7 +161,6 @@ export function ControlView() {
               label="Peak Time"
               value={result.metrics.peak_time_s !== null ? result.metrics.peak_time_s.toFixed(3) : '—'}
               unit="s"
-              accent="slate"
             />
             <MetricCard
               label="-3 dB Bandwidth"
@@ -161,7 +179,7 @@ export function ControlView() {
           <div className="grid gap-4 lg:grid-cols-2">
             <PlotCard
               title="Bode Magnitude Plot"
-              subtitle={`20 log₁₀ |H(jω)| vs Frequency`}
+              subtitle="20 log₁₀ |H(jω)| vs Frequency"
               filename="bode_magnitude"
               data={[
                 {
@@ -170,7 +188,7 @@ export function ControlView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: 'Magnitude (dB)',
-                  line: { color: '#22d3ee', width: 2.2 },
+                  line: { color: pal.primary, width: 2.2 },
                 },
               ]}
               layout={{
@@ -183,7 +201,7 @@ export function ControlView() {
                     x1: result.bode.frequency_rad_s[result.bode.frequency_rad_s.length - 1],
                     y0: -3,
                     y1: -3,
-                    line: { color: '#64748b', width: 1, dash: 'dash' },
+                    line: { color: pal.muted, width: 1, dash: 'dash' },
                   },
                 ],
               }}
@@ -200,7 +218,7 @@ export function ControlView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: 'Phase (deg)',
-                  line: { color: '#f59e0b', width: 2.2 },
+                  line: { color: pal.secondary, width: 2.2 },
                 },
               ]}
               layout={{
@@ -220,7 +238,7 @@ export function ControlView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: 'Step Response y(t)',
-                  line: { color: '#10b981', width: 2.2 },
+                  line: { color: pal.teal, width: 2.2 },
                 },
               ]}
               layout={{
@@ -233,7 +251,7 @@ export function ControlView() {
                     x1: result.time.t_s[result.time.t_s.length - 1],
                     y0: 0.98,
                     y1: 1.02,
-                    fillcolor: 'rgba(16, 185, 129, 0.12)',
+                    fillcolor: pal.bandFill,
                     line: { width: 0 },
                   },
                   {
@@ -242,13 +260,13 @@ export function ControlView() {
                     x1: result.time.t_s[result.time.t_s.length - 1],
                     y0: 1.0,
                     y1: 1.0,
-                    line: { color: '#64748b', width: 1, dash: 'dash' },
+                    line: { color: pal.muted, width: 1, dash: 'dash' },
                   },
                 ],
               }}
             />
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <PlotCard
                 title="Impulse Response"
                 filename="impulse_response"
@@ -259,7 +277,7 @@ export function ControlView() {
                     type: 'scatter',
                     mode: 'lines',
                     name: 'h(t)',
-                    line: { color: '#818cf8', width: 2 },
+                    line: { color: pal.indigo, width: 2 },
                   },
                 ]}
                 layout={{
@@ -279,24 +297,21 @@ export function ControlView() {
                     type: 'scatter',
                     mode: 'markers',
                     name: 'Poles',
-                    marker: { color: '#f43f5e', size: 12, symbol: 'x', line: { width: 2 } },
+                    marker: { color: pal.rose, size: 11, symbol: 'x', line: { width: 2 } },
                   },
                 ]}
                 layout={{
                   xaxis: {
                     title: { text: 'Real Axis σ' },
                     range: [Math.min(-1, ...poleRe) * 1.35, Math.max(0.5, Math.max(...poleRe) + 1)],
-                    zerolinecolor: '#475569',
-                    zerolinewidth: 1.5,
+                    zerolinecolor: pal.muted,
+                    zerolinewidth: 1.4,
                   },
                   yaxis: {
                     title: { text: 'Imag Axis jω' },
-                    range: [
-                      Math.min(-2, ...poleIm) * 1.35,
-                      Math.max(2, ...poleIm) * 1.35,
-                    ],
-                    zerolinecolor: '#475569',
-                    zerolinewidth: 1.5,
+                    range: [Math.min(-2, ...poleIm) * 1.35, Math.max(2, ...poleIm) * 1.35],
+                    zerolinecolor: pal.muted,
+                    zerolinewidth: 1.4,
                   },
                 }}
               />

@@ -5,9 +5,12 @@ import { InfoDrawer } from '../components/InfoDrawer';
 import { MathTex } from '../components/MathTex';
 import { MetricCard } from '../components/MetricCard';
 import { PlotCard } from '../components/PlotCard';
+import { chartPalette, useTheme } from '../theme';
 import type { PNCompareResult, PNResult } from '../types';
 
 export function PNView() {
+  const { theme } = useTheme();
+  const pal = chartPalette(theme);
   const [navConst, setNavConst] = useState(3.0);
   const [mode, setMode] = useState<'corrected' | 'legacy'>('corrected');
   const [single, setSingle] = useState<PNResult | null>(null);
@@ -45,32 +48,34 @@ export function PNView() {
 
   return (
     <div className="space-y-4">
-      {/* Transparent Explanation Banner */}
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="flex items-start gap-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+        <div className="callout-teal flex items-start gap-3 px-4 py-3 text-xs">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <strong className="font-semibold">Corrected Kinematic LOS Rate:</strong> Includes full
-            relative velocity <MathTex tex="\mathbf{v}_t - \mathbf{v}_m" /> so{' '}
+            <strong>Corrected Kinematic LOS Rate:</strong> Includes full relative velocity{' '}
+            <MathTex tex="\mathbf{v}_t - \mathbf{v}_m" /> so{' '}
             <MathTex tex="\dot{\lambda} = \frac{r_x (v_{ty}-v_{my}) - r_y (v_{tx}-v_{mx})}{r_x^2 + r_y^2}" />.
           </div>
         </div>
-        <div className="flex items-start gap-3 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+        <div className="callout-rose flex items-start gap-3 px-4 py-3 text-xs">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <strong className="font-semibold">Historical Bug Preserved for Comparison:</strong>{' '}
+            <strong>Historical Bug Preserved for Comparison:</strong>{' '}
             The original <span className="font-mono">pn_guidance_demo.m</span> omitted interceptor
             velocity from <MathTex tex="\dot{\lambda}" />. Legacy mode retains it as an educational diagnostic only.
           </div>
         </div>
       </div>
 
-      {/* Controls */}
       <div className="panel flex flex-wrap items-end gap-4 p-4">
-        <div className="min-w-[200px] flex-1 space-y-1">
+        <div className="min-w-[200px] flex-1 space-y-1.5">
           <div className="flex justify-between text-xs">
-            <span className="font-medium text-slate-300">Navigation Constant (N)</span>
-            <span className="font-mono text-cyan-300">{navConst.toFixed(1)}</span>
+            <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+              Navigation Constant (N)
+            </span>
+            <span className="font-mono font-semibold" style={{ color: 'var(--accent)' }}>
+              {navConst.toFixed(1)}
+            </span>
           </div>
           <input
             type="range"
@@ -79,36 +84,29 @@ export function PNView() {
             step={0.5}
             value={navConst}
             onChange={(e) => setNavConst(parseFloat(e.target.value))}
-            className="h-1.5 w-full cursor-pointer appearance-none rounded bg-slate-800 accent-cyan-400"
+            className="range-slider w-full"
           />
         </div>
         <label className="space-y-1">
-          <span className="block text-[11px] font-medium text-slate-300">Primary Model</span>
+          <span className="block text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Primary Model
+          </span>
           <select
             value={mode}
             onChange={(e) => setMode(e.target.value as 'corrected' | 'legacy')}
-            className="rounded border border-slate-700/90 bg-slate-950/75 px-3 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
+            className="field-input !w-auto"
           >
             <option value="corrected">Corrected Planar PN</option>
             <option value="legacy">Legacy Diagnostic (Original)</option>
           </select>
         </label>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => runAnalysis(navConst, mode)}
-          className="inline-flex items-center gap-1.5 rounded bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
-        >
+        <button type="button" disabled={loading} onClick={() => runAnalysis(navConst, mode)} className="btn-primary">
           <Play className="h-3.5 w-3.5" />
           {loading ? 'Integrating…' : 'Run PN Demo'}
         </button>
       </div>
 
-      {error && (
-        <div className="rounded border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
-          {error}
-        </div>
-      )}
+      {error && <div className="callout-rose px-4 py-2.5 text-xs">{error}</div>}
 
       {single && legacyOverlay && (
         <>
@@ -128,14 +126,14 @@ export function PNView() {
               accent="amber"
             />
             <MetricCard label="Navigation Constant" value={single.N.toFixed(1)} accent="cyan" />
-            <MetricCard label="Flight Duration" value={single.flight_time_s.toFixed(2)} unit="s" accent="slate" />
+            <MetricCard label="Flight Duration" value={single.flight_time_s.toFixed(2)} unit="s" />
             <MetricCard label="Peak Lateral Accel" value={single.max_accel_g.toFixed(1)} unit="g" accent="indigo" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <PlotCard
               title="2D Planar Engagement Trajectories"
-              subtitle={`Interceptor (vm = 180 m/s) vs Target (vt = 35 m/s, heading 170°)`}
+              subtitle="Interceptor (vm = 180 m/s) vs Target (vt = 35 m/s, heading 170°)"
               filename="pn_trajectories"
               data={[
                 {
@@ -144,7 +142,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: primaryLabel,
-                  line: { color: mode === 'corrected' ? '#22d3ee' : '#f43f5e', width: 2.3 },
+                  line: { color: mode === 'corrected' ? pal.primary : pal.rose, width: 2.3 },
                 },
                 {
                   x: legacyOverlay.series.mx,
@@ -152,7 +150,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: secondaryLabel,
-                  line: { color: mode === 'corrected' ? '#f43f5e' : '#22d3ee', width: 1.7, dash: 'dash' },
+                  line: { color: mode === 'corrected' ? pal.rose : pal.primary, width: 1.7, dash: 'dash' },
                 },
                 {
                   x: single.series.tx,
@@ -160,7 +158,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: 'Target Path',
-                  line: { color: '#f59e0b', width: 2, dash: 'dot' },
+                  line: { color: pal.secondary, width: 2, dash: 'dot' },
                 },
               ]}
               layout={{
@@ -179,7 +177,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: primaryLabel,
-                  line: { color: mode === 'corrected' ? '#10b981' : '#f43f5e', width: 2.2 },
+                  line: { color: mode === 'corrected' ? pal.teal : pal.rose, width: 2.2 },
                 },
                 {
                   x: legacyOverlay.series.t,
@@ -187,7 +185,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: secondaryLabel,
-                  line: { color: mode === 'corrected' ? '#f43f5e' : '#10b981', width: 1.7, dash: 'dash' },
+                  line: { color: mode === 'corrected' ? pal.rose : pal.teal, width: 1.7, dash: 'dash' },
                 },
               ]}
               layout={{
@@ -197,7 +195,7 @@ export function PNView() {
             />
 
             <PlotCard
-              title="Line-of-Sight Rate (dλ/dt) & Lateral Accel Command"
+              title="Line-of-Sight Rate (dλ/dt)"
               subtitle="Corrected PN drives dλ/dt → 0 on a collision triangle"
               filename="pn_los_rate"
               data={[
@@ -207,7 +205,7 @@ export function PNView() {
                   type: 'scatter',
                   mode: 'lines',
                   name: 'LOS Rate (rad/s)',
-                  line: { color: '#818cf8', width: 2 },
+                  line: { color: pal.indigo, width: 2 },
                 },
               ]}
               layout={{
@@ -228,7 +226,7 @@ export function PNView() {
                     type: 'scatter',
                     mode: 'lines+markers',
                     name: 'Corrected Planar PN',
-                    line: { color: '#10b981', width: 2.2 },
+                    line: { color: pal.teal, width: 2.2 },
                     marker: { size: 7 },
                   },
                   {
@@ -237,7 +235,7 @@ export function PNView() {
                     type: 'scatter',
                     mode: 'lines+markers',
                     name: 'Legacy (Missing v_m)',
-                    line: { color: '#f43f5e', width: 2, dash: 'dash' },
+                    line: { color: pal.rose, width: 2, dash: 'dash' },
                     marker: { size: 7, symbol: 'square' },
                   },
                 ]}

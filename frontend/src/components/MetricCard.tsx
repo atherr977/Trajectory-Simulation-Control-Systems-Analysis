@@ -6,26 +6,46 @@ interface MetricCardProps {
   accent?: 'cyan' | 'amber' | 'emerald' | 'rose' | 'indigo' | 'slate';
 }
 
-const ACCENT_MAP: Record<NonNullable<MetricCardProps['accent']>, string> = {
-  cyan: 'border-l-cyan-400 text-cyan-300',
-  amber: 'border-l-amber-400 text-amber-300',
-  emerald: 'border-l-emerald-400 text-emerald-300',
-  rose: 'border-l-rose-400 text-rose-300',
-  indigo: 'border-l-indigo-400 text-indigo-300',
-  slate: 'border-l-slate-500 text-slate-100',
+const ACCENT_STYLE: Record<NonNullable<MetricCardProps['accent']>, { bar: string; val: string }> = {
+  cyan: { bar: 'var(--accent)', val: 'var(--accent)' },
+  amber: { bar: 'var(--amber)', val: 'var(--amber)' },
+  emerald: { bar: 'var(--teal)', val: 'var(--teal)' },
+  rose: { bar: 'var(--rose)', val: 'var(--rose)' },
+  indigo: { bar: 'var(--indigo)', val: 'var(--indigo)' },
+  slate: { bar: 'var(--border-strong)', val: 'var(--text-primary)' },
 };
 
 export function MetricCard({ label, value, unit, sublabel, accent = 'slate' }: MetricCardProps) {
+  const tone = ACCENT_STYLE[accent];
   return (
-    <div className={`panel border-l-2 px-3.5 py-2.5 ${ACCENT_MAP[accent].split(' ')[0]}`}>
-      <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className={`font-mono text-lg font-semibold tabular-nums ${ACCENT_MAP[accent].split(' ')[1]}`}>
+    <div
+      className="panel px-3.5 py-3"
+      style={{ borderTop: `2px solid ${tone.bar}` }}
+    >
+      <div
+        className="text-[11px] font-medium"
+        style={{ color: 'var(--text-muted)' }}
+      >
+        {label}
+      </div>
+      <div className="mt-1 flex items-baseline gap-1">
+        <span
+          className="font-mono text-[17px] font-semibold leading-tight tabular-nums"
+          style={{ color: tone.val }}
+        >
           {value}
         </span>
-        {unit && <span className="font-mono text-[11px] text-slate-400">{unit}</span>}
+        {unit && (
+          <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            {unit}
+          </span>
+        )}
       </div>
-      {sublabel && <div className="mt-0.5 text-[10px] text-slate-500">{sublabel}</div>}
+      {sublabel && (
+        <div className="mt-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          {sublabel}
+        </div>
+      )}
     </div>
   );
 }

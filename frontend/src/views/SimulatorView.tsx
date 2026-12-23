@@ -6,6 +6,7 @@ import { MetricCard } from '../components/MetricCard';
 import { NumberField } from '../components/NumberField';
 import { PlotCard } from '../components/PlotCard';
 import { TrajectoryCanvas } from '../components/TrajectoryCanvas';
+import { chartPalette, useTheme } from '../theme';
 import type { SimulationResult, TrajectoryParams } from '../types';
 
 interface SimulatorViewProps {
@@ -17,6 +18,8 @@ interface SimulatorViewProps {
 }
 
 export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: SimulatorViewProps) {
+  const { theme } = useTheme();
+  const pal = chartPalette(theme);
   const [exportErr, setExportErr] = useState<string | null>(null);
 
   const update = <K extends keyof TrajectoryParams>(key: K, val: TrajectoryParams[K]) => {
@@ -37,25 +40,29 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 xl:grid-cols-[310px_1fr]">
-        {/* Parameter Control Panel */}
+      <div className="grid gap-4 xl:grid-cols-[305px_1fr]">
+        {/* Parameter Panel */}
         <aside className="panel flex flex-col gap-4 p-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+          <div
+            className="flex items-center justify-between border-b pb-2.5"
+            style={{ borderColor: 'var(--border-color)' }}
+          >
+            <h2 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
               Simulation Parameters
             </h2>
             <button
               type="button"
               onClick={() => onParamsChange({ ...DEFAULT_PARAMS })}
-              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-cyan-300"
+              className="inline-flex items-center gap-1 text-[11px] font-medium transition hover:opacity-80"
+              style={{ color: 'var(--accent)' }}
             >
               <RotateCcw className="h-3 w-3" />
               Defaults
             </button>
           </div>
 
-          <div className="space-y-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+          <div className="space-y-2.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Initial Conditions
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -66,8 +73,8 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-slate-800/80 pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+          <div className="space-y-2.5 border-t pt-3" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Aerodynamics &amp; Atmosphere
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -75,11 +82,13 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
               <NumberField label="Ref. Area" unit="m²" value={params.area} min={0} max={10} step={0.002} onChange={(v) => update('area', v)} />
               <NumberField label="Sea-Level ρ" unit="kg/m³" value={params.rho} min={0} max={5} step={0.05} onChange={(v) => update('rho', v)} />
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-300">Atmosphere</span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  Atmosphere
+                </span>
                 <select
                   value={params.atmosphereModel}
                   onChange={(e) => update('atmosphereModel', e.target.value as 'constant' | 'isa')}
-                  className="w-full rounded border border-slate-700/90 bg-slate-950/75 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
+                  className="field-input"
                 >
                   <option value="constant">Constant ρ</option>
                   <option value="isa">ISA 1976</option>
@@ -88,8 +97,8 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-slate-800/80 pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+          <div className="space-y-2.5 border-t pt-3" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Wind &amp; Optional Thrust
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -98,22 +107,24 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
               <NumberField label="Thrust" unit="N" value={params.thrust} min={0} max={500} step={1} onChange={(v) => update('thrust', v)} />
               <NumberField label="Thrust Offset" unit="deg" value={params.thrustAngleOffsetDeg} min={-45} max={45} step={1} onChange={(v) => update('thrustAngleOffsetDeg', v)} />
             </div>
-            <p className="text-[10px] leading-snug text-slate-500">
-              Note: When thrust &gt; 0, force acts along fixed inertial launch angle + offset with constant mass (dm/dt = 0).
+            <p className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+              When thrust &gt; 0, force acts along fixed inertial launch angle + offset with constant mass (dm/dt = 0).
             </p>
           </div>
 
-          <div className="space-y-3 border-t border-slate-800/80 pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+          <div className="space-y-2.5 border-t pt-3" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Solver Settings
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <label className="col-span-2 block space-y-1">
-                <span className="text-[11px] font-medium text-slate-300">ODE Integrator</span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  ODE Integrator
+                </span>
                 <select
                   value={params.solver}
                   onChange={(e) => update('solver', e.target.value as TrajectoryParams['solver'])}
-                  className="w-full rounded border border-slate-700/90 bg-slate-950/75 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
+                  className="field-input"
                 >
                   <option value="RK45">RK45 (MATLAB ode45 equiv.)</option>
                   <option value="RK23">RK23 (MATLAB ode23 equiv.)</option>
@@ -131,30 +142,30 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
               type="button"
               disabled={loading}
               onClick={() => onRun(params)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded bg-cyan-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
+              className="btn-primary w-full"
             >
               <Play className="h-3.5 w-3.5" />
               {loading ? 'Integrating ODE…' : 'Run Simulation'}
             </button>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex w-full items-center justify-center gap-2 rounded border border-slate-700 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
-            >
+            <button type="button" onClick={handleExportCsv} className="btn-secondary w-full">
               <Download className="h-3.5 w-3.5" />
               Export Trajectory CSV
             </button>
-            {exportErr && <p className="text-[11px] text-rose-400">{exportErr}</p>}
+            {exportErr && (
+              <p className="text-[11px]" style={{ color: 'var(--rose)' }}>
+                {exportErr}
+              </p>
+            )}
           </div>
         </aside>
 
-        {/* Main Simulation Canvas & Telemetry */}
+        {/* Results */}
         <div className="space-y-4">
           {m && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <MetricCard label="Range" value={m.range_m.toFixed(1)} unit="m" accent="cyan" />
               <MetricCard label="Max Altitude" value={m.max_altitude_m.toFixed(1)} unit="m" accent="amber" />
-              <MetricCard label="Flight Time" value={m.flight_time_s.toFixed(2)} unit="s" accent="slate" />
+              <MetricCard label="Flight Time" value={m.flight_time_s.toFixed(2)} unit="s" />
               <MetricCard label="Terminal Speed" value={m.terminal_speed_mps.toFixed(1)} unit="m/s" accent="emerald" />
               <MetricCard label="Impact Angle" value={m.impact_angle_deg.toFixed(1)} unit="deg" accent="rose" />
               <MetricCard
@@ -174,7 +185,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
               <div className="grid gap-4 lg:grid-cols-2">
                 <PlotCard
                   title="Altitude vs Horizontal Distance"
-                  subtitle={`Solver: ${m?.solver_label} | Atmosphere: ${sim.params.atmosphereModel.toUpperCase()}`}
+                  subtitle={`Solver: ${m?.solver_label} · Atmosphere: ${sim.params.atmosphereModel.toUpperCase()}`}
                   filename="altitude_vs_range"
                   data={[
                     {
@@ -183,7 +194,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'Trajectory',
-                      line: { color: '#22d3ee', width: 2.2 },
+                      line: { color: pal.primary, width: 2.2 },
                     },
                     {
                       x: [sim.metrics.apogee_x_m],
@@ -191,7 +202,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'markers',
                       name: 'Apogee',
-                      marker: { color: '#f59e0b', size: 9, symbol: 'triangle-up' },
+                      marker: { color: pal.secondary, size: 9, symbol: 'triangle-up' },
                     },
                     {
                       x: [sim.metrics.range_m],
@@ -199,7 +210,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'markers',
                       name: 'Impact',
-                      marker: { color: '#f43f5e', size: 9, symbol: 'x' },
+                      marker: { color: pal.rose, size: 8, symbol: 'x' },
                     },
                   ]}
                   layout={{
@@ -219,7 +230,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'Vx (m/s)',
-                      line: { color: '#10b981', width: 2 },
+                      line: { color: pal.teal, width: 2 },
                     },
                     {
                       x: s.t,
@@ -227,7 +238,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'Vz (m/s)',
-                      line: { color: '#818cf8', width: 2 },
+                      line: { color: pal.indigo, width: 2 },
                     },
                   ]}
                   layout={{
@@ -247,9 +258,9 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'Speed |V|',
-                      line: { color: '#22d3ee', width: 2 },
+                      line: { color: pal.primary, width: 2 },
                       fill: 'tozeroy',
-                      fillcolor: 'rgba(34,211,238,0.08)',
+                      fillcolor: pal.primaryFill,
                     },
                   ]}
                   layout={{
@@ -260,7 +271,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
 
                 <PlotCard
                   title="Acceleration Magnitude vs Time"
-                  subtitle={`Derived directly from ODE RHS | Peak: ${m?.max_accel_mps2.toFixed(2)} m/s²`}
+                  subtitle={`Derived directly from ODE RHS · Peak: ${m?.max_accel_mps2.toFixed(2)} m/s²`}
                   filename="acceleration_vs_time"
                   data={[
                     {
@@ -269,7 +280,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: '|a| (m/s²)',
-                      line: { color: '#f59e0b', width: 2 },
+                      line: { color: pal.secondary, width: 2 },
                     },
                     {
                       x: s.t,
@@ -277,7 +288,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'ax (m/s²)',
-                      line: { color: '#94a3b8', width: 1.2, dash: 'dot' },
+                      line: { color: pal.muted, width: 1.3, dash: 'dot' },
                     },
                     {
                       x: s.t,
@@ -285,7 +296,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
                       type: 'scatter',
                       mode: 'lines',
                       name: 'az (m/s²)',
-                      line: { color: '#f43f5e', width: 1.2, dash: 'dash' },
+                      line: { color: pal.rose, width: 1.3, dash: 'dash' },
                     },
                   ]}
                   layout={{
@@ -296,7 +307,7 @@ export function SimulatorView({ params, onParamsChange, sim, onRun, loading }: S
               </div>
             </>
           ) : (
-            <div className="panel p-12 text-center text-sm text-slate-400">
+            <div className="panel p-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
               Click <strong>Run Simulation</strong> to integrate the equations of motion.
             </div>
           )}

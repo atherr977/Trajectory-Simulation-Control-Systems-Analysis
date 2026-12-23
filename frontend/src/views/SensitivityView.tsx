@@ -5,6 +5,7 @@ import { InfoDrawer } from '../components/InfoDrawer';
 import { MetricCard } from '../components/MetricCard';
 import { NumberField } from '../components/NumberField';
 import { PlotCard } from '../components/PlotCard';
+import { chartPalette, useTheme } from '../theme';
 import type { SweepResult, TrajectoryParams } from '../types';
 
 interface SensitivityViewProps {
@@ -22,6 +23,8 @@ const SWEEP_CONFIGS: Record<string, { label: string; start: number; end: number;
 };
 
 export function SensitivityView({ baseParams }: SensitivityViewProps) {
+  const { theme } = useTheme();
+  const pal = chartPalette(theme);
   const [paramName, setParamName] = useState('launchAngleDeg');
   const [start, setStart] = useState(20);
   const [end, setEnd] = useState(70);
@@ -91,15 +94,12 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
 
   return (
     <div className="space-y-4">
-      {/* Controls */}
       <div className="panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-slate-300">Swept Parameter</span>
-          <select
-            value={paramName}
-            onChange={(e) => handleParamSelect(e.target.value)}
-            className="w-full rounded border border-slate-700/90 bg-slate-950/75 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
-          >
+          <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Swept Parameter
+          </span>
+          <select value={paramName} onChange={(e) => handleParamSelect(e.target.value)} className="field-input">
             {Object.entries(SWEEP_CONFIGS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.label} ({v.unit})
@@ -111,11 +111,13 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
         <NumberField label="End" unit={SWEEP_CONFIGS[paramName].unit} value={end} step={SWEEP_CONFIGS[paramName].step} onChange={setEnd} />
         <NumberField label="Cases" value={numCases} min={2} max={100} step={1} onChange={(v) => setNumCases(Math.round(v))} />
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-slate-300">Overlay Config</span>
+          <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Overlay Config
+          </span>
           <select
             value={compareMode}
             onChange={(e) => setCompareMode(e.target.value as typeof compareMode)}
-            className="w-full rounded border border-slate-700/90 bg-slate-950/75 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
+            className="field-input"
           >
             <option value="none">None</option>
             <option value="isa">ISA 1976 Density</option>
@@ -124,12 +126,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
           </select>
         </label>
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={runSweep}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
-          >
+          <button type="button" disabled={loading} onClick={runSweep} className="btn-primary flex-1">
             <Play className="h-3.5 w-3.5" />
             {loading ? 'Running…' : 'Sweep'}
           </button>
@@ -138,18 +135,14 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
             disabled={!result}
             onClick={exportCsv}
             title="Export sweep table CSV"
-            className="inline-flex items-center justify-center rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-500/60 hover:text-cyan-200 disabled:opacity-40"
+            className="btn-secondary !px-2.5"
           >
             <Download className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {error && (
-        <div className="rounded border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
-          {error}
-        </div>
-      )}
+      {error && <div className="callout-rose px-4 py-2.5 text-xs">{error}</div>}
 
       {result && (
         <>
@@ -194,7 +187,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                   type: 'scatter',
                   mode: 'lines+markers',
                   name: 'Baseline',
-                  line: { color: '#22d3ee', width: 2 },
+                  line: { color: pal.primary, width: 2.1 },
                   marker: { size: 5 },
                 },
                 ...(result.compare_rows
@@ -205,7 +198,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                         type: 'scatter' as const,
                         mode: 'lines+markers' as const,
                         name: compareLabel,
-                        line: { color: '#f59e0b', width: 2, dash: 'dash' as const },
+                        line: { color: pal.secondary, width: 2, dash: 'dash' as const },
                         marker: { size: 4 },
                       },
                     ]
@@ -227,7 +220,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                   type: 'scatter',
                   mode: 'lines+markers',
                   name: 'Terminal Speed',
-                  line: { color: '#10b981', width: 2 },
+                  line: { color: pal.teal, width: 2.1 },
                   marker: { size: 5 },
                 },
                 ...(result.compare_rows
@@ -238,7 +231,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                         type: 'scatter' as const,
                         mode: 'lines' as const,
                         name: compareLabel,
-                        line: { color: '#f59e0b', width: 1.8, dash: 'dash' as const },
+                        line: { color: pal.secondary, width: 1.8, dash: 'dash' as const },
                       },
                     ]
                   : []),
@@ -259,7 +252,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                   type: 'scatter',
                   mode: 'lines+markers',
                   name: 'Impact Angle',
-                  line: { color: '#818cf8', width: 2 },
+                  line: { color: pal.indigo, width: 2.1 },
                   marker: { size: 5 },
                 },
               ]}
@@ -270,7 +263,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
             />
 
             <PlotCard
-              title="Local Range Sensitivity (Finite-Difference Elasticity)"
+              title="Local Range Sensitivity (Elasticity)"
               subtitle="Signed % change in range per +1% param (or +1 unit for angle/wind)"
               filename="local_sensitivity_bars"
               data={[
@@ -281,7 +274,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
                   orientation: 'h',
                   marker: {
                     color: result.local_sensitivities.map((s) =>
-                      s.normalized_sensitivity >= 0 ? '#10b981' : '#f43f5e'
+                      s.normalized_sensitivity >= 0 ? pal.teal : pal.rose
                     ),
                   },
                 },
@@ -294,50 +287,66 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
             />
           </div>
 
-          {/* Comparison Table */}
           <div className="panel overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+            <div
+              className="flex items-center justify-between border-b px-4 py-2.5"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                 Parameter Sweep Table
               </h3>
-              <div className="flex gap-3 text-[10px]">
-                <span className="text-emerald-300">■ Max Range</span>
-                <span className="text-rose-300">■ Min Range</span>
+              <div className="flex gap-3 text-[11px]">
+                <span style={{ color: 'var(--teal)' }}>● Max Range</span>
+                <span style={{ color: 'var(--rose)' }}>● Min Range</span>
               </div>
             </div>
             <div className="max-h-72 overflow-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-slate-800 bg-slate-950 text-[10px] uppercase tracking-wider text-slate-400">
+                <thead
+                  className="sticky top-0 border-b text-[11px]"
+                  style={{
+                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--bg-inset)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
                   <tr>
-                    <th className="px-4 py-2">
+                    <th className="px-4 py-2 font-medium">
                       {result.param_label} ({result.param_unit})
                     </th>
-                    <th className="px-4 py-2">Range (m)</th>
-                    <th className="px-4 py-2">Max Altitude (m)</th>
-                    <th className="px-4 py-2">Flight Time (s)</th>
-                    <th className="px-4 py-2">Terminal Speed (m/s)</th>
-                    <th className="px-4 py-2">Impact Angle (deg)</th>
+                    <th className="px-4 py-2 font-medium">Range (m)</th>
+                    <th className="px-4 py-2 font-medium">Max Altitude (m)</th>
+                    <th className="px-4 py-2 font-medium">Flight Time (s)</th>
+                    <th className="px-4 py-2 font-medium">Terminal Speed (m/s)</th>
+                    <th className="px-4 py-2 font-medium">Impact Angle (deg)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70 font-mono text-[11px]">
+                <tbody className="font-mono text-[11px]">
                   {result.rows.map((row, idx) => {
                     const isMax = idx === result.summary.max_range_idx;
                     const isMin = idx === result.summary.min_range_idx;
                     return (
                       <tr
                         key={`${row.param_value}-${idx}`}
-                        className={
-                          isMax
-                            ? 'bg-emerald-500/10 text-emerald-200'
+                        className="border-b last:border-b-0"
+                        style={{
+                          borderColor: 'var(--border-color)',
+                          backgroundColor: isMax
+                            ? 'var(--teal-soft)'
                             : isMin
-                            ? 'bg-rose-500/10 text-rose-200'
-                            : 'text-slate-300 hover:bg-slate-800/30'
-                        }
+                            ? 'var(--rose-soft)'
+                            : undefined,
+                          color: isMax
+                            ? 'var(--teal)'
+                            : isMin
+                            ? 'var(--rose)'
+                            : 'var(--text-secondary)',
+                        }}
                       >
-                        <td className="px-4 py-1.5">
+                        <td className="px-4 py-1.5 font-medium">
                           {row.param_value.toFixed(3)}
-                          {isMax && <span className="ml-2 text-[9px] uppercase text-emerald-400">MAX</span>}
-                          {isMin && <span className="ml-2 text-[9px] uppercase text-rose-400">MIN</span>}
+                          {isMax && <span className="ml-2 text-[9px] font-bold uppercase">MAX</span>}
+                          {isMin && <span className="ml-2 text-[9px] font-bold uppercase">MIN</span>}
                         </td>
                         <td className="px-4 py-1.5">{row.range_m.toFixed(2)}</td>
                         <td className="px-4 py-1.5">{row.max_altitude_m.toFixed(2)}</td>
@@ -363,7 +372,7 @@ export function SensitivityView({ baseParams }: SensitivityViewProps) {
           },
           {
             heading: 'Normalized elasticity',
-            body: 'Finite-difference sensitivity measures how strongly each parameter pushes range near the baseline. Positive values (green) increase range; negative values (red) reduce range.',
+            body: 'Finite-difference sensitivity measures how strongly each parameter pushes range near the baseline. Positive values (teal) increase range; negative values (crimson) reduce range.',
           },
           {
             heading: 'Comparing configurations',

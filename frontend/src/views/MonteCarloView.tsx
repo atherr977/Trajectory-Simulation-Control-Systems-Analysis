@@ -5,6 +5,7 @@ import { InfoDrawer } from '../components/InfoDrawer';
 import { MetricCard } from '../components/MetricCard';
 import { NumberField } from '../components/NumberField';
 import { PlotCard } from '../components/PlotCard';
+import { chartPalette, useTheme } from '../theme';
 import type { MonteCarloResult, TrajectoryParams } from '../types';
 
 interface MonteCarloViewProps {
@@ -12,6 +13,8 @@ interface MonteCarloViewProps {
 }
 
 export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
+  const { theme } = useTheme();
+  const pal = chartPalette(theme);
   const [nRuns, setNRuns] = useState(500);
   const [stdWindX, setStdWindX] = useState(2.0);
   const [stdLaunchAngleDeg, setStdLaunchAngleDeg] = useState(0.5);
@@ -69,18 +72,16 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
 
   return (
     <div className="space-y-4">
-      {/* Honesty / Statistical Methodology Banner */}
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+      <div className="callout-amber flex items-start gap-3 px-4 py-3 text-xs">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <strong className="font-semibold">One-Dimensional Dispersion Only:</strong>{' '}
-          This point-mass model has no crossrange state or lateral wind uncertainty. The reported{' '}
+          <strong>One-Dimensional Dispersion Only:</strong>{' '}
+          This point-mass model has no crossrange state or lateral wind uncertainty. Reported{' '}
           <span className="font-mono">rangeMAD_m</span> is the <strong>1D Median Absolute Deviation</strong>{' '}
           of downrange impact from the median — it is <strong>NOT</strong> a 2D Circular Error Probable (CEP).
         </div>
       </div>
 
-      {/* Controls */}
       <div className="panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 xl:items-end">
         <NumberField label="Runs" value={nRuns} min={10} max={3000} step={50} onChange={(v) => setNRuns(Math.round(v))} />
         <NumberField label="Wind σ" unit="m/s" value={stdWindX} min={0} max={20} step={0.5} onChange={setStdWindX} />
@@ -89,23 +90,20 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
         <NumberField label="Cd σ" unit="%" value={relStdCdPct} min={0} max={40} step={1} onChange={setRelStdCdPct} />
         <NumberField label="RNG Seed" value={seed} min={0} max={999999} step={1} onChange={(v) => setSeed(Math.round(v))} />
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-slate-300">Atmosphere</span>
+          <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            Atmosphere
+          </span>
           <select
             value={atmModel}
             onChange={(e) => setAtmModel(e.target.value as 'constant' | 'isa')}
-            className="w-full rounded border border-slate-700/90 bg-slate-950/75 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-cyan-500/80"
+            className="field-input"
           >
             <option value="constant">Constant ρ</option>
             <option value="isa">ISA 1976</option>
           </select>
         </label>
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={runMC}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
-          >
+          <button type="button" disabled={loading} onClick={runMC} className="btn-primary flex-1">
             <Play className="h-3.5 w-3.5" />
             {loading ? 'Simulating…' : 'Run MC'}
           </button>
@@ -114,24 +112,20 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
             disabled={!result}
             onClick={exportCsv}
             title="Export Monte Carlo CSV"
-            className="inline-flex items-center justify-center rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-500/60 hover:text-cyan-200 disabled:opacity-40"
+            className="btn-secondary !px-2.5"
           >
             <Download className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {error && (
-        <div className="rounded border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
-          {error}
-        </div>
-      )}
+      {error && <div className="callout-rose px-4 py-2.5 text-xs">{error}</div>}
 
       {result && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <MetricCard label="Mean Range" value={result.stats.rangeMean.toFixed(1)} unit="m" accent="cyan" />
-            <MetricCard label="Range SD (1σ)" value={result.stats.rangeStd.toFixed(2)} unit="m" accent="slate" />
+            <MetricCard label="Range SD (1σ)" value={result.stats.rangeStd.toFixed(2)} unit="m" />
             <MetricCard label="Median Range" value={result.stats.rangeMedian.toFixed(1)} unit="m" accent="emerald" />
             <MetricCard
               label="Range MAD (1D)"
@@ -152,14 +146,13 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
               value={result.stats.terminalSpeedMean.toFixed(1)}
               unit="m/s"
               sublabel={`${result.nRuns} runs · ${(result.stats.elapsed_ms / 1000).toFixed(2)} s`}
-              accent="slate"
             />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <PlotCard
               title="1D Downrange Distribution Histogram"
-              subtitle={`Seed = ${result.seed} | Mean = ${result.stats.rangeMean.toFixed(1)} m | Median = ${result.stats.rangeMedian.toFixed(1)} m`}
+              subtitle={`Seed = ${result.seed} · Mean = ${result.stats.rangeMean.toFixed(1)} m · Median = ${result.stats.rangeMedian.toFixed(1)} m`}
               filename="mc_range_histogram"
               data={[
                 {
@@ -168,8 +161,8 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                   nbinsx: 28,
                   name: 'Impact Ranges',
                   marker: {
-                    color: 'rgba(34, 211, 238, 0.6)',
-                    line: { color: '#22d3ee', width: 1 },
+                    color: pal.barFillPrimary,
+                    line: { color: pal.primary, width: 1 },
                   },
                 },
               ]}
@@ -184,7 +177,7 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                     y0: 0,
                     y1: 1,
                     yref: 'paper',
-                    line: { color: '#f59e0b', width: 2, dash: 'dash' },
+                    line: { color: pal.secondary, width: 2, dash: 'dash' },
                   },
                   {
                     type: 'line',
@@ -193,7 +186,7 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                     y0: 0,
                     y1: 1,
                     yref: 'paper',
-                    line: { color: '#10b981', width: 2, dash: 'dot' },
+                    line: { color: pal.teal, width: 2, dash: 'dot' },
                   },
                 ],
                 annotations: [
@@ -201,10 +194,10 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                     x: result.stats.rangeMean,
                     y: 0.96,
                     yref: 'paper',
-                    text: `Mean`,
+                    text: 'Mean',
                     showarrow: false,
-                    font: { color: '#fbbf24', size: 10 },
-                    bgcolor: 'rgba(7,11,20,0.75)',
+                    font: { color: pal.secondary, size: 10 },
+                    bgcolor: pal.legendBg,
                   },
                 ],
               }}
@@ -221,8 +214,8 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                   nbinsx: 24,
                   name: 'Terminal Speeds',
                   marker: {
-                    color: 'rgba(16, 185, 129, 0.6)',
-                    line: { color: '#10b981', width: 1 },
+                    color: pal.barFillTeal,
+                    line: { color: pal.teal, width: 1 },
                   },
                 },
               ]}
@@ -233,14 +226,14 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
             />
 
             <PlotCard
-              title={`Uncertainty Driver Scatter: ${scatterLabels[scatterVar]} vs Range`}
+              title={`Uncertainty Driver: ${scatterLabels[scatterVar]} vs Range`}
               subtitle={`Pearson correlation r = ${result.correlations[scatterVar].toFixed(3)}`}
               filename={`mc_scatter_${scatterVar}`}
               rightSlot={
                 <select
                   value={scatterVar}
                   onChange={(e) => setScatterVar(e.target.value as typeof scatterVar)}
-                  className="rounded border border-slate-700/80 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-200"
+                  className="field-input !w-auto !py-0.5 !text-[10px]"
                 >
                   <option value="windX">Wind X</option>
                   <option value="launchAngleDeg">Launch Angle</option>
@@ -254,7 +247,7 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                   y: result.samples.range,
                   type: 'scatter',
                   mode: 'markers',
-                  marker: { color: '#818cf8', size: 4, opacity: 0.65 },
+                  marker: { color: pal.indigo, size: 4.5, opacity: 0.6 },
                   name: 'MC Sample',
                 },
               ]}
@@ -285,7 +278,7 @@ export function MonteCarloView({ baseParams }: MonteCarloViewProps) {
                       result.correlations.launchAngleDeg,
                       result.correlations.v0,
                       result.correlations.Cd,
-                    ].map((r) => (r >= 0 ? '#10b981' : '#f43f5e')),
+                    ].map((r) => (r >= 0 ? pal.teal : pal.rose)),
                   },
                 },
               ]}

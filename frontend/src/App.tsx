@@ -6,13 +6,17 @@ import {
   GitCompare,
   LayoutDashboard,
   Menu,
+  Moon,
   Play,
   Radar,
   SlidersHorizontal,
+  Sun,
   TrendingUp,
   X,
 } from 'lucide-react';
 import { api, DEFAULT_PARAMS } from './api';
+import { ChaiButton } from './components/ChaiButton';
+import { ThemeProvider, useTheme } from './theme';
 import type { NavSection, SimulationResult, StatusResponse, TrajectoryParams } from './types';
 import { OverviewView } from './views/OverviewView';
 import { SimulatorView } from './views/SimulatorView';
@@ -34,7 +38,8 @@ const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ cl
   { id: 'docs', label: 'Documentation', icon: BookOpen },
 ];
 
-export default function App() {
+function AppShell() {
+  const { theme, toggleTheme } = useTheme();
   const [section, setSection] = useState<NavSection>('overview');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [params, setParams] = useState<TrajectoryParams>({ ...DEFAULT_PARAMS });
@@ -69,7 +74,6 @@ export default function App() {
     [refreshStatus]
   );
 
-  // Initial load: fetch status and run baseline simulation so dashboard is alive with real data
   useEffect(() => {
     refreshStatus();
     runSimulation(DEFAULT_PARAMS);
@@ -84,42 +88,70 @@ export default function App() {
 
   const activeTitle = NAV_ITEMS.find((n) => n.id === section)?.label ?? 'Overview';
 
+  const statusColor =
+    loading || status?.status === 'Running'
+      ? '#d97706'
+      : error || status?.status === 'Failed'
+      ? '#e11d48'
+      : status?.status === 'Completed'
+      ? '#0d9488'
+      : '#94a3b8';
+
   return (
-    <div className="flex min-h-screen">
-      {/* Mobile Sidebar Backdrop */}
+    <div className="flex min-h-screen" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/35 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar Navigation */}
+      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-800/90 bg-[#080d18] transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r transition-transform lg:static lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-color)',
+        }}
       >
-        <div className="flex h-14 items-center justify-between border-b border-slate-800/90 px-4">
+        <div
+          className="flex h-14 items-center justify-between border-b px-4"
+          style={{ borderColor: 'var(--border-color)' }}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-300">
+            <span
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent-border)',
+                color: 'var(--accent)',
+              }}
+            >
               <Compass className="h-4 w-4" />
             </span>
             <div className="leading-tight">
-              <div className="text-xs font-semibold tracking-wide text-slate-100">TRAJ-SIM</div>
-              <div className="text-[10px] text-slate-400">Dispersion Lab</div>
+              <div className="text-[13px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                TrajSim
+              </div>
+              <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                Dispersion Lab
+              </div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="text-slate-400 hover:text-slate-100 lg:hidden"
+            className="rounded p-1 lg:hidden"
+            style={{ color: 'var(--text-muted)' }}
+            aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-0.5 p-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -128,70 +160,100 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectNav(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-xs font-medium transition ${
-                  active
-                    ? 'border border-cyan-500/40 bg-cyan-500/12 text-cyan-200'
-                    : 'border border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-100'
-                }`}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition"
+                style={{
+                  backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                  color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                  fontWeight: active ? 600 : 500,
+                }}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-cyan-400' : 'text-slate-500'}`} />
+                <Icon className="h-4 w-4 shrink-0" />
                 {item.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-slate-800/90 p-3 text-[10px] leading-relaxed text-slate-500">
-          <div className="font-semibold text-slate-300">Athar Ashraf War</div>
+        <div
+          className="border-t p-4 text-[11px] leading-relaxed"
+          style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}
+        >
+          <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+            Athar Ashraf War
+          </div>
           <div>B.E. ETCE · Jadavpur University</div>
-          <div className="mt-1.5 font-mono text-[9px] text-amber-300/90">
+          <div className="mt-1.5 font-mono text-[10px]" style={{ color: 'var(--amber)' }}>
             {status?.engine.executing_in_matlab
-              ? 'ENGINE: MATLAB'
-              : 'ENGINE: Python / SciPy Mirror'}
+              ? 'Engine: MATLAB'
+              : 'Engine: Python / SciPy'}
           </div>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-800/90 bg-[#080d18]/90 px-4 backdrop-blur lg:px-6">
-          <div className="flex items-center gap-3">
+        <header
+          className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b px-4 backdrop-blur-md lg:px-6"
+          style={{
+            backgroundColor: 'var(--bg-header)',
+            borderColor: 'var(--border-color)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded border border-slate-700 p-1.5 text-slate-300 lg:hidden"
+              className="btn-secondary !p-1.5 lg:hidden"
+              aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <h1 className="text-sm font-semibold tracking-wide text-slate-100">{activeTitle}</h1>
+            <h1
+              className="truncate text-sm font-semibold tracking-tight"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {activeTitle}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-3 text-[11px]">
-            <span className="hidden items-center gap-1.5 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1 font-mono text-slate-300 sm:inline-flex">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  loading || status?.status === 'Running'
-                    ? 'bg-amber-400'
-                    : error || status?.status === 'Failed'
-                    ? 'bg-rose-400'
-                    : status?.status === 'Completed'
-                    ? 'bg-emerald-400'
-                    : 'bg-slate-400'
-                }`}
-              />
+          <div className="flex items-center gap-2.5">
+            <span
+              className="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] sm:inline-flex"
+              style={{
+                borderColor: 'var(--border-color)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
               {loading ? 'Running' : error ? 'Failed' : status?.status ?? 'Idle'}
             </span>
-            <span className="hidden font-mono text-slate-400 md:inline">
-              Runs: <strong className="text-slate-200">{status?.total_simulations ?? 0}</strong>
+
+            <span
+              className="hidden font-mono text-[11px] md:inline"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Runs: <strong style={{ color: 'var(--text-primary)' }}>{status?.total_simulations ?? 0}</strong>
             </span>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="btn-secondary !p-1.5"
+            >
+              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+
+            <ChaiButton />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">
+        <main key={section} className="view-enter mx-auto w-full max-w-[1380px] flex-1 p-4 lg:p-6">
           {error && (
-            <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-              <strong className="font-semibold">Backend Error:</strong> {error}
+            <div className="callout-rose mb-4 px-4 py-3 text-xs">
+              <strong>Backend Error:</strong> {error}
             </div>
           )}
 
@@ -222,5 +284,13 @@ export default function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
   );
 }
