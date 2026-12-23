@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Copy, Heart, Loader2, Smartphone, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../api';
@@ -154,23 +155,25 @@ export function ChaiButton() {
         <span className="lg:hidden">Noon Chai</span>
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="noon-chai-modal-title"
-          onClick={handleClose}
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[3px] sm:items-center"
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="modal-enter relative my-auto w-full max-w-[768px] rounded-[12px] border p-5 sm:p-6"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
-              boxShadow: 'var(--shadow-md)',
-            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="noon-chai-modal-title"
+            onClick={handleClose}
+            className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[3px]"
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="modal-enter relative my-auto max-h-[calc(100vh-2rem)] w-full max-w-[768px] overflow-y-auto rounded-[12px] border p-5 sm:p-6"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-color)',
+                boxShadow: 'var(--shadow-md)',
+              }}
+            >
             {/* Close X */}
             <button
               type="button"
@@ -410,26 +413,30 @@ export function ChaiButton() {
                 </button>
               </form>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Fixed Bottom-Right Copy Toast */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-[60] flex items-center gap-2 rounded-lg border px-3.5 py-2.5 font-mono text-xs shadow-lg"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--amber-border)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--teal)' }} />
-          <span>{toast}</span>
-        </div>
-      )}
+      {toast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 right-5 z-[110] flex items-center gap-2 rounded-lg border px-3.5 py-2.5 font-mono text-xs shadow-lg"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--amber-border)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--teal)' }} />
+            <span>{toast}</span>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
