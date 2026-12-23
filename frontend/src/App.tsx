@@ -26,6 +26,7 @@ import { ControlView } from './views/ControlView';
 import { PNView } from './views/PNView';
 import { ComparisonView } from './views/ComparisonView';
 import { DocsView } from './views/DocsView';
+import { AdminSupportersView } from './views/AdminSupportersView';
 
 const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -288,9 +289,13 @@ function AppShell() {
 }
 
 export default function App() {
+  const isAdminSupporters =
+    typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/+$/, '') === '/admin/supporters';
+
   return (
     <ThemeProvider>
-      <AppShell />
+      {isAdminSupporters ? <AdminSupportersView /> : <AppShell />}
     </ThemeProvider>
   );
 }

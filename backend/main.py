@@ -10,12 +10,12 @@ import io
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request, status as http_status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from . import physics
+from . import physics, supporters
 from .engine_adapter import detect_engine
 
 app = FastAPI(
@@ -368,3 +368,89 @@ def atmosphere(max_altitude_m: float = 20000.0) -> Dict[str, Any]:
     if max_altitude_m <= 0 or max_altitude_m > 84000:
         raise HTTPException(status_code=400, detail="max_altitude_m must be in (0, 84000].")
     return physics.atmosphere_profile(max_altitude_m)
+
+
+# --- Private UPI Supporters endpoints (no public listing endpoint) ---
+
+class SupporterCreateRequest(BaseModel):
+    name: str
+    amount: float
+    utr: Optional[str] = None
+    note: Optional[str] = None
+
+
+def _require_admin(x_admin_key: Optional[str]) -> None:
+    ok, code, detail = supporters.verify_admin_key(x_admin_key)
+    if not ok:
+        raise HTTPException(status_code=code, detail=detail)
+
+
+@app.post("/api/supporters", status_code=http_status.HTTP_201_CREATED)
+def submit_supporter(req: SupporterCreateRequest, request: Request) -> Dict[str, Any]:
+    client_ip = request.client.host if request.client else "unknown"
+    if not supporters.check_rate_limit(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many submissions from this connection. Please wait a few minutes and try again.",
+        )
+    try:
+        record = supporters.create_supporter(
+            name=req.name,
+            amount=req.amount,
+            utr=req.utr,
+            note=req.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "message": "Thank you! Your submission has been saved as pending and will be verified manually against UPI records.",
+        "id": record["id"],
+        "status": record["status"],
+        "createdAt": record["createdAt"],
+    }
+
+
+@app.get("/api/admin/supporters")
+def admin_list_supporters(x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key")) -> Dict[str, Any]:
+    _require_admin(x_admin_key)
+    records = supporters.list_supporters()
+    return {
+        "supporters": records,
+        "summary": supporters.summarize_supporters(records),
+    }
+
+
+@app.post("/api/admin/supporters/{supporter_id}/verify")
+def admin_verify_supporter(
+    supporter_id: str,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+) -> Dict[str, Any]:
+    _require_admin(x_admin_key)
+    updated = supporters.update_status(supporter_id, "verified")
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Supporter submission not found.")
+    return {"supporter": updated}
+
+
+@app.post("/api/admin/supporters/{supporter_id}/reject")
+def admin_reject_supporter(
+    supporter_id: str,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+) -> Dict[str, Any]:
+    _require_admin(x_admin_key)
+    updated = supporters.update_status(supporter_id, "rejected")
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Supporter submission not found.")
+    return {"supporter": updated}
+
+
+@app.delete("/api/admin/supporters/{supporter_id}")
+def admin_delete_supporter(
+    supporter_id: str,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+) -> Dict[str, Any]:
+    _require_admin(x_admin_key)
+    deleted = supporters.delete_supporter(supporter_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Supporter submission not found.")
+    return {"deleted": True, "id": supporter_id}

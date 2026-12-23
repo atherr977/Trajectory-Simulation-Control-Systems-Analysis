@@ -192,22 +192,28 @@
 }
 
 .chai-btn {
-  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
-  color: #3b2000;
+  background: linear-gradient(135deg, #FFDD00 0%, #FFB800 100%);
+  color: #09090b;
   font-weight: 700;
-  border: 1px solid rgba(217, 119, 6, 0.32);
-  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.16);
+  border-radius: 8px;
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  box-shadow: 0 2px 6px rgba(255, 184, 0, 0.22);
   transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms ease, filter 150ms ease;
 }
 
-.chai-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(245, 158, 11, 0.38);
-  filter: brightness(1.03);
+.chai-btn:hover:not(:disabled) {
+  transform: scale(1.03);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 18px rgba(255, 184, 0, 0.42);
 }
 
-.chai-btn:active {
-  transform: translateY(0);
+.chai-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.chai-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .callout-info {
