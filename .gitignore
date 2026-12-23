@@ -5,6 +5,17 @@ slprj/
 codegen/
 *.mex*
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
 # Keep generated portfolio artifacts trackable while ignoring other result files.
 results/*
 !results/.gitkeep

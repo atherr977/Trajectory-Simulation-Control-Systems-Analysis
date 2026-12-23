@@ -1,238 +1,176 @@
 # Trajectory Simulation & Dispersion Analysis
 
-An educational MATLAB project exploring point-mass trajectory modeling, numerical integration, parameter sensitivity, Monte Carlo dispersion analysis, proportional navigation, and control-system frequency response.
+An enhanced 4th-year engineering project (Electronics & Telecommunication Engineering, Jadavpur University) combining a modular **MATLAB** point-mass simulation codebase with an interactive **React + TypeScript + Plotly** engineering dashboard backed by a real-time **FastAPI + SciPy** numerical simulation server.
 
-The project demonstrates how simulation can be used to study trajectory behavior, evaluate parameter variations, analyze uncertainty, and visualize dynamic-system performance.
+---
 
 ## Features
 
-- **Point-Mass Trajectory Simulation:** Simulates a two-dimensional trajectory using gravity, aerodynamic drag, and environmental wind.
-- **Numerical Integration:** Uses MATLAB's `ode45` solver to integrate the equations of motion.
-- **Parameter Sweep Analysis:** Evaluates how launch-angle variations affect range, terminal velocity, and impact angle.
-- **Monte Carlo Simulation:** Randomizes selected model parameters to study variations in simulated impact range and terminal speed.
-- **Proportional Navigation Toy Example:** Includes a separate, unvalidated planar kinematics example. Its numerical outputs are diagnostic only and must not be treated as evidence of guidance performance.
-- **Control-System Frequency Response:** Analyzes an illustrative second-order system using magnitude and phase plots.
-- **Result Export:** Saves selected CSV tables and PNG figures to `results/` for review and portfolio documentation.
-- **Modular MATLAB Code:** Separates model equations, simulation functions, analysis scripts, and documentation.
+### Simulation & Analysis Modules
+- **Point-Mass Trajectory Simulator:** 2D inertial point-mass model with gravity, quadratic aerodynamic drag, background wind, optional fixed-angle constant thrust, and exact ground-impact event detection. Animated HTML5 Canvas playback with play/pause/restart/scrub/speed controls plus live `(x, z, Vx, Vz, |V|, Mach, ρ)` telemetry.
+- **Altitude-Dependent Atmosphere (ISA 1976):** Toggle between constant sea-level air density and the U.S. Standard Atmosphere 1976 model (`src/isa_atmosphere.m` and `backend/physics.py`) with geopotential altitude correction.
+- **Parameter Sensitivity Analysis:** Sweep launch angle, initial velocity, drag coefficient, air density, wind velocity, reference area, or mass. Displays range, terminal speed, impact angle, min/max highlighted tables, overlay comparisons, and finite-difference local elasticity indices.
+- **Monte Carlo Dispersion Analysis:** Reproducible 1D downrange uncertainty study with configurable seed and parameter standard deviations (`windX`, `launchAngleDeg`, `v0`, `Cd`). Reports mean, SD, median, min/max, P5–P95, **1D MAD** (explicitly **not** 2D CEP), terminal-speed distribution, driver scatter plots, and Pearson correlations.
+- **Control Systems Analysis:** Illustrative canonical second-order system `H(s) = wn^2 / (s^2 + 2*zeta*wn*s + wn^2)` with interactive `wn` and `zeta` sliders, Bode magnitude/phase plots, step & impulse responses, s-plane pole-zero map, % overshoot, rise time, 2% settling time, peak time, resonant peak, and -3 dB bandwidth. *Not a validated autopilot.*
+- **Proportional Navigation Demonstration:** Compares the **corrected planar LOS-rate kinematics** (including interceptor velocity) side-by-side with the **legacy diagnostic equation** (which omitted interceptor velocity in the original `pn_guidance_demo.m`). Includes `N = 2..5` comparison, trajectories, separation, and LOS rate plots.
+- **Model & Solver Comparison:** Side-by-side overlays (Constant vs ISA 1976, Vacuum vs Drag, 35° vs 45°, Headwind vs Tailwind) with metric delta tables, ISA density profile, and ODE solver accuracy-vs-cost benchmark (`RK45`, `RK23`, `DOP853`, `Radau` in Python; `ode45`, `ode23`, `ode113` in MATLAB).
+- **Exports:** CSV export of trajectory time histories, parameter sweeps, and individual Monte Carlo runs, plus PNG export on every Plotly chart.
+- **Built-in Academic Documentation:** KaTeX-rendered governing equations, parameter/SI units reference, PN derivation, assumptions, limitations, and execution instructions inside the dashboard.
 
-## Technology Stack
+---
 
-- MATLAB
-- MATLAB ODE Solver (`ode45`)
-- MATLAB plotting and data analysis
-- Numerical simulation
-- Monte Carlo methods
-- Classical control-system fundamentals
-
-## Project Structure
+## Architecture & Engine Transparency
 
 ```text
-trajectory_dispersion_simulator/
-├── run_demo.m
-├── src/
-│   ├── default_params.m
-│   ├── point_mass_rhs.m
-│   ├── simulate_point_mass.m
-│   ├── impact_metrics.m
-│   ├── three_state_rhs.m
-│   ├── pn_guidance_demo.m
-│   ├── run_monte_carlo.m
-│   └── run_control_analysis.m
-├── scripts/
+├── src/                          # Pure MATLAB R2020b+ simulation library (no toolboxes required)
+│   ├── default_params.m          # Default SI parameters (+ optional atm/solver config)
+│   ├── isa_atmosphere.m          # U.S. Standard Atmosphere 1976 (0–84.85 km)
+│   ├── point_mass_rhs.m          # 2D point-mass ODEs with constant or ISA density
+│   ├── simulate_point_mass.m     # ode45 / ode23 / ode113 integration + ground event
+│   ├── impact_metrics.m          # Range, speed, angle, apogee, energy-loss metrics
+│   ├── compare_solvers.m         # ode45 / ode23 / ode113 benchmark vs tight reference
+│   ├── run_sensitivity_analysis.m# Reusable multi-parameter sweep helper
+│   ├── run_monte_carlo.m         # Reproducible 1D downrange Monte Carlo study
+│   ├── run_control_analysis.m    # Illustrative 2nd-order Bode/step/impulse/poles
+│   ├── pn_guidance_demo.m        # Planar PN ('corrected' & 'legacy' modes)
+│   └── three_state_rhs.m         # Illustrative 3-state toy model (unused by core)
+├── scripts/                      # Standalone MATLAB demo scripts
 │   ├── run_point_mass_demo.m
 │   ├── run_parameter_sweep.m
 │   ├── run_monte_carlo_demo.m
 │   ├── run_pn_demo.m
-│   └── run_control_analysis_demo.m
+│   ├── run_control_analysis_demo.m
+│   ├── run_solver_comparison.m
+│   └── run_atmosphere_comparison.m
 ├── tests/
-│   └── test_core.m
-├── docs/
-│   ├── model_equations.md
-│   └── learning_and_interview_guide.md
-├── simulink/
-│   └── README.md
-├── results/
-│   └── .gitkeep
-├── .gitignore
-└── README.md
+│   └── test_core.m               # 10 MATLAB unit tests (analytics, ISA, MC, control, PN)
+├── backend/                      # FastAPI + SciPy/NumPy numerical simulation bridge
+│   ├── physics.py                # Faithful Python/SciPy mirror of src/*.m
+│   ├── engine_adapter.py         # Transparently detects MATLAB / matlab.engine
+│   ├── main.py                   # Async REST API, history tracking, CSV export
+│   ├── test_backend.py           # 9 mathematical & API verification tests
+│   └── requirements.txt
+├── frontend/                     # React 19 + TypeScript + Vite + Tailwind + Plotly + KaTeX
+│   └── src/
+│       ├── api.ts, types.ts, App.tsx
+│       ├── components/           # TrajectoryCanvas, PlotCard, MathTex, MetricCard, etc.
+│       └── views/                # 8 interactive dashboard modules
+├── docs/                         # Mathematical reference & learning/interview guide
+├── simulink/                     # Optional Simulink exercise instructions
+├── run_demo.m                    # Runs all original MATLAB demo scripts
+└── start_dashboard.ps1           # PowerShell launcher for backend + frontend
 ```
 
-## Getting Started
+> **Engine Note:** MATLAB is not installed in the development environment where the dashboard was built. Therefore, `backend/engine_adapter.py` detects MATLAB availability and transparently runs all web-dashboard simulations through `backend/physics.py` (real `scipy.integrate.solve_ivp` ODE integration matching `src/*.m` equations). The UI status badge explicitly displays the active engine so Python execution is never misrepresented as MATLAB execution.
 
-### Prerequisites
+---
 
-- MATLAB R2020b or a compatible newer release is recommended.
-- No Aerospace Toolbox is required for the core MATLAB examples.
-- Simulink is optional and is needed only for the separate block-diagram exercise.
+## Mathematical Model
 
-### Installation
+### State Vector & Translational Equations
+- State: `y = [x, z, vx, vz, m]^T` (SI units: m, m/s, kg).
+- Relative air velocity: `v_rel = [vx - windX, vz - windZ]^T`.
+- Quadratic aerodynamic drag: `D = 0.5 * rho(z) * Cd * A * ||v_rel|| * v_rel`.
+- Accelerations:
+  - `dvx/dt = (T/m) * cos(alpha) - Dx/m`
+  - `dvz/dt = (T/m) * sin(alpha) - Dz/m - g`
+  - `dm/dt = 0` (constant mass; `alpha = launchAngleDeg + thrustAngleOffsetDeg` is fixed inertial when thrust is enabled).
 
-1. Clone the repository:
+### Proportional Navigation Kinematic Fix
+The original `src/pn_guidance_demo.m` computed line-of-sight rate without subtracting interceptor velocity:
+- Legacy (unvalidated): `lambdaDot = (rx * vty - ry * vtx) / (rx^2 + ry^2)`
+- Corrected planar model: `lambdaDot = (rx * (vty - vmy) - ry * (vtx - vmx)) / (rx^2 + ry^2)`
 
-   ```bash
-   git clone https://github.com/atherr977/Trajectory-Simulation-Control-Systems-Analysis.git
+Both modes are retained (`'corrected'` default, `'legacy'` selectable) for transparent comparison and verification.
+
+### Monte Carlo Dispersion Statistic
+Crossrange dynamics are not modeled. Reported `rangeMAD_m = median(|R_i - median(R)|)` is a **one-dimensional robust spread metric**, **not** Circular Error Probable (CEP).
+
+---
+
+## How to Run
+
+### Option 1: Interactive Web Dashboard (Backend + Frontend)
+
+**Prerequisites:** Python 3.10+, Node.js 20+.
+
+1. Install Python dependencies (one-time):
+   ```powershell
+   python -m pip install -r backend/requirements.txt
    ```
-
-2. Open MATLAB.
-3. Set the current folder to the cloned repository directory.
-4. Run the main demonstration:
-
-   ```matlab
-   run_demo
+2. Install frontend dependencies (one-time):
+   ```powershell
+   cd frontend
+   npm install
+   cd ..
    ```
+3. Launch both services (either via PowerShell script or two terminals):
+   ```powershell
+   # Quick launcher
+   .\start_dashboard.ps1
+   ```
+   Or separately:
+   ```powershell
+   # Terminal 1 — Backend API (http://127.0.0.1:8000)
+   python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
-### Run Individual Simulations
+   # Terminal 2 — Frontend Dashboard (http://127.0.0.1:5173)
+   cd frontend
+   node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173
+   ```
+   *(Note: invoking Vite/tsc through `node` avoids Windows `cmd.exe` splitting on the `&` character in the repository folder name.)*
 
-Run these scripts separately to explore specific project components:
+4. Open **http://127.0.0.1:5173** in your browser. Interactive API docs are available at **http://127.0.0.1:8000/docs**.
 
-| Script | Purpose |
-|---|---|
-| `scripts/run_point_mass_demo.m` | Simulates and plots the baseline trajectory |
-| `scripts/run_parameter_sweep.m` | Studies the effect of launch angle on trajectory metrics |
-| `scripts/run_monte_carlo_demo.m` | Runs randomized simulations and visualizes range variation |
-| `scripts/run_pn_demo.m` | Compares simplified proportional-navigation cases |
-| `scripts/run_control_analysis_demo.m` | Generates second-order frequency-response plots |
+### Option 2: Native MATLAB (when MATLAB R2020b+ is installed)
 
-Each script bootstraps the `src/` path, so it can be run individually from the MATLAB editor. The baseline trajectory, parameter sweep, Monte Carlo histogram, and control-response figure are saved as PNG files in `results/`; the sweep and Monte Carlo data are also exported as CSV files. The separate PN toy example displays plots but is not included in the exported performance results.
-
-## Model Overview
-
-### 1. Point-Mass Trajectory Model
-
-The primary model uses the state vector:
-
-\[
-\mathbf{y} = [x,\ z,\ v_x,\ v_z,\ m]^T
-\]
-
-where:
-
-- \(x,z\) represent position.
-- \(v_x,v_z\) represent velocity components.
-- \(m\) represents mass.
-
-The model considers gravity, quadratic aerodynamic drag, constant wind, and an optional constant thrust input.
-
-The aerodynamic drag model is:
-
-\[
-\mathbf{D} =
-\frac{1}{2}\rho C_D A
-\|\mathbf{v}_{rel}\|\mathbf{v}_{rel}
-\]
-
-where \(\rho\) is air density, \(C_D\) is the drag coefficient, \(A\) is reference area, and \(\mathbf{v}_{rel}\) is velocity relative to the surrounding air.
-
-The equations of motion are integrated numerically using `ode45`.
-
-### 2. Parameter Sensitivity Analysis
-
-The parameter-sweep script varies the launch angle and records:
-
-- Simulated range
-- Terminal speed
-- Impact angle
-
-The results are presented in a table and a range-versus-launch-angle plot. This provides a basic introduction to sensitivity analysis and parameter selection.
-
-### 3. Monte Carlo Dispersion Analysis
-
-The Monte Carlo module runs repeated simulations with randomized values for selected parameters, including horizontal wind, initial speed, launch angle, and drag coefficient. The default thrust is zero, so thrust-direction offset is not varied.
-
-The analysis calculates:
-
-- Mean simulated downrange range
-- Standard deviation of range
-- Mean terminal speed
-- Median absolute deviation (MAD) of range, measured from the median
-
-The output includes a range-distribution histogram and a CSV file with one impact range per run. Crossrange is not modeled, so the code does not generate a two-dimensional impact distribution. The reported MAD is a one-dimensional spread statistic, **not** circular error probable (CEP).
-
-### 4. Proportional Navigation Demonstration
-
-A separate planar kinematics example contains an interceptor and a moving target and compares a few navigation-constant settings. It is not integrated with the main point-mass model. **Important:** the current line-of-sight-rate calculation does not account for the complete relative motion, so the final-separation comparison is not a reliable guidance-performance result. The script labels its output as diagnostic only; do not use it to make claims about interception or guidance effectiveness.
-
-### 5. Control-System Frequency Response
-
-The control-analysis module evaluates an illustrative second-order transfer function and plots its magnitude and phase responses over a range of frequencies.
-
-This provides practice interpreting frequency response, damping ratio, natural frequency, and Bode plots.
-
-The example is not a designed or validated flight-control autopilot.
-
-## Generated results
-
-When the demos are run in MATLAB, the following artifacts are written under `results/`:
-
-- `point_mass_trajectory.png` — baseline altitude versus downrange.
-- `parameter_sweep.png` and `parameter_sweep.csv` — range sensitivity and tabulated sweep results.
-- `monte_carlo_range_histogram.png` and `monte_carlo_ranges.csv` — one-dimensional range distribution and individual run values.
-- `control_frequency_response.png` — illustrative second-order frequency response.
-
-Generated PNG and CSV artifacts are not included in the source ZIP by default; run the scripts to reproduce them.
-
-## Testing
-
-A basic MATLAB unit-test file is provided at:
-
-```text
-tests/test_core.m
+```matlab
+run_demo
+```
+Individual new demos:
+```matlab
+run('scripts/run_atmosphere_comparison.m');
+run('scripts/run_solver_comparison.m');
 ```
 
-To run the tests, execute the following commands from the repository root:
+---
 
+## Verification & Testing
+
+### Python Backend & Mathematical Tests
+```powershell
+python -m unittest backend.test_backend -v
+```
+Tests verify: vacuum analytical range/apogee/flight-time/symmetry, vertical 90° launch edge case, drag & wind physical consistency, ISA 1976 sea-level & tropopause values, ODE solver convergence vs tight `DOP853` reference, Monte Carlo reproducibility & absence of CEP field, second-order closed-form step metrics, corrected vs legacy PN interception, and FastAPI endpoints + input validation.
+
+### MATLAB Unit Tests (run in MATLAB)
 ```matlab
 addpath('src');
 results = runtests('tests/test_core.m');
 disp(results);
 ```
 
-The tests check the ideal vacuum-range sanity case, finite trajectory metrics, and the one-dimensional Monte Carlo spread metric (including that it is no longer exposed as a CEP field).
+### Frontend Build Check
+```powershell
+cd frontend
+npm run build
+```
 
-## Limitations and Assumptions
+---
 
-This repository is an educational simulation project rather than a validated aerospace engineering tool.
+## Assumptions, Limitations & Future Work
 
-- The primary trajectory model is a simplified two-dimensional point-mass model.
-- Air density and drag coefficient are treated as constant during each simulation.
-- Mass is constant; propulsion depletion is not modeled.
-- Lift, terrain, Earth rotation, and detailed aerodynamic effects are omitted.
-- `three_state_rhs.m` is an illustrative three-state toy model, not a validated three-degree-of-freedom flight-dynamics model.
-- The proportional-navigation example is separate from the main trajectory simulation and has a known kinematic inconsistency; its separation results are not validated.
-- The control-system example does not implement a validated autopilot.
-- A completed Simulink model, six-degree-of-freedom model, and hardware/software-in-the-loop simulation are not included.
+- 2D planar point-mass model (no lift, crossrange state, yaw/pitch moments, Earth curvature, or Coriolis effect).
+- Constant mass (no propellant burn-down or thrust-profile scheduling).
+- Control-systems module is an illustrative second-order transfer function, not a validated flight-control autopilot.
+- PN demonstration is an ideal planar kinematic model decoupled from the point-mass trajectory simulator.
+- Future extensions: 3D trajectory with crossrange + validated 2D CEP, variable-mass rocket propulsion, 3-DOF/6-DOF rigid-body dynamics, and MATLAB/Simulink parity verification.
 
-## Future Improvements
-
-Potential extensions include:
-
-- Developing and validating a physically defined three-degree-of-freedom model.
-- Extending the environmental model to include altitude-dependent atmospheric properties.
-- Adding a properly defined crossrange state and documenting multidimensional uncertainty statistics only after implementing and verifying that state.
-- Building a corresponding Simulink block diagram and comparing its outputs with MATLAB.
-- Exploring linearization, stability analysis, and classical controller design.
-- Adding documented verification cases and model-comparison tests.
-
-## Learning Outcomes
-
-This project provides practical exposure to:
-
-- Formulating and numerically solving differential equations.
-- Structuring MATLAB projects using reusable function files.
-- Visualizing dynamic-system behavior.
-- Conducting parameter sweeps and uncertainty studies.
-- Interpreting simulation statistics and frequency-response plots.
-- Documenting model assumptions, limitations, and test procedures.
-
-## Disclaimer
-
-This project is intended for educational purposes, numerical-methods practice, and introductory control-systems learning. Its simplified models have not been validated for real-world aerospace applications.
+---
 
 ## Author
 
-**Athar Ashraf War**
-
+**Athar Ashraf War**  
 Electronics and Telecommunication Engineering  
-Jadavpur University
-
+Jadavpur University  
 [GitHub](https://github.com/atherr977)

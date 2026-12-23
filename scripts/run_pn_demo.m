@@ -1,23 +1,28 @@
-%RUN_PN_DEMO Run the separate, unvalidated PN kinematics toy example.
-% Do not interpret this parameter sweep as a validated guidance-performance comparison.
+%RUN_PN_DEMO Compare legacy (unvalidated) and corrected planar PN kinematics.
+% Educational only; not integrated with the point-mass trajectory model.
 projectRoot = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(projectRoot, 'src'));
 
 Ns = [2 3 4 5];
-miss = zeros(size(Ns));
+missCorrected = zeros(size(Ns));
+missLegacy = zeros(size(Ns));
 for i = 1:numel(Ns)
-    out = pn_guidance_demo(Ns(i), false);
-    miss(i) = out.missDistance;
+    outC = pn_guidance_demo(Ns(i), false, 'corrected');
+    outL = pn_guidance_demo(Ns(i), false, 'legacy');
+    missCorrected(i) = outC.missDistance;
+    missLegacy(i) = outL.missDistance;
 end
-disp(table(Ns(:), miss(:), ...
-    'VariableNames', {'NavigationConstant_N', 'FinalSeparation_m'}));
-fprintf(['WARNING: this is an unvalidated toy model; final separation values are ' ...
-    'diagnostic output only, not evidence of guidance performance.\n']);
+disp(table(Ns(:), missCorrected(:), missLegacy(:), ...
+    'VariableNames', {'NavigationConstant_N', 'CorrectedSep_m', 'LegacySep_m'}));
+fprintf(['Note: Legacy mode omits interceptor velocity from LOS rate (historical diagnostic).\n' ...
+    'Corrected mode uses full planar relative velocity for LOS rate.\n']);
 
-figure('Name', 'PN toy-model parameter comparison');
-plot(Ns, miss, 'o-', 'LineWidth', 1.4);
+figure('Name', 'PN kinematic comparison');
+plot(Ns, missCorrected, 'o-', 'LineWidth', 1.5); hold on;
+plot(Ns, missLegacy, 's--', 'LineWidth', 1.4);
 grid on;
 xlabel('Navigation constant N');
 ylabel('Final separation (m)');
-title('Unvalidated PN toy model — not a performance assessment');
-pn_guidance_demo(3, true);
+legend('Corrected planar PN', 'Legacy diagnostic (missing v_m)', 'Location', 'best');
+title('Planar PN kinematics: corrected vs legacy diagnostic');
+pn_guidance_demo(3, true, 'corrected');
